@@ -1,6 +1,8 @@
 <resources>
     <string name="app_name">VV Pixel</string>
-    <string name="accessibility_desc">Enables VV Pixel widgets, double-tap lock gestures, and one-tap 5G/LTE network preference switching securely without root.</string>
+    <string name="accessibility_service_label">VV Pixel Assist</string>
+    <string name="accessibility_summary">Provides one-tap screen lock, double-tap home lock, banking auto-pause, and 5G/LTE switching.</string>
+    <string name="accessibility_desc">VV Pixel Assist uses Android Accessibility solely for user-initiated actions: locking the screen via widgets or double-tap on the launcher, automatically disabling itself when selected apps open, and toggling 5G/LTE in Mobile Network settings. No personal data, keystrokes, or screen contents are collected or shared.</string>
     <string name="network_tile_label">5G / LTE</string>
     <string name="network_toggle_widget_label">VV 5G / LTE Toggle</string>
     <string name="network_toggle_widget_desc">Toggle preferred mobile network between 5G and LTE</string>

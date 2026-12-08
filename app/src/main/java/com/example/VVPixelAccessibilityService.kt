@@ -7,39 +7,134 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.SharedPreferences
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.os.VibratorManager
 import android.provider.Settings
 import android.text.TextUtils
 import android.util.Log
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityManager
+import android.view.accessibility.AccessibilityNodeInfo
 
 class VVPixelAccessibilityService : AccessibilityService() {
 
     private var isRegistered = false
     private var lastHomeClickTime = 0L
+    private lateinit var prefs: SharedPreferences
+
+    // In-memory cached preferences to eliminate disk/SharedPreferences hits on every event
+    @Volatile
+    private var cachedMasterEnabled = true
+    @Volatile
+    private var cachedAutoDisableEnabled = true
+    @Volatile
+    private var cachedAutoDisablePackages: Set<String> = emptySet()
+    @Volatile
+    private var cachedDoubleTapEnabled = true
+    @Volatile
+    private var cachedVibrationEnabled = true
+    @Volatile
+    private var cachedVibrationIntensity = 0.5f
+    @Volatile
+    private var isNetworkAutomationMode = false
+
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val disarmServiceInfoRunnable = Runnable {
+        applyServiceEventProfile(networkAutomationActive = false)
+    }
+
+    private val prefListener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
+        refreshCachedPrefs()
+        if (!isNetworkAutomationMode) {
+            applyServiceEventProfile(networkAutomationActive = false)
+        }
+    }
+
+    private fun refreshCachedPrefs() {
+        cachedMasterEnabled = AccessibilityMasterState.isEnabled(this)
+        cachedAutoDisableEnabled = AccessibilityMasterState.isAutoDisableOnAppsEnabled(this)
+        cachedAutoDisablePackages = AccessibilityMasterState.getAutoDisablePackages(this)
+        cachedDoubleTapEnabled = prefs.getBoolean("double_tap_to_lock_enabled", true)
+        cachedVibrationEnabled = prefs.getBoolean("lock_vibration_enabled", true)
+        cachedVibrationIntensity = prefs.getFloat("lock_vibration_intensity", 0.5f)
+    }
+
+    /**
+     * Dynamically tightens AccessibilityServiceInfo eventTypes and packageNames so Android
+     * only wakes this service when genuinely needed (zero TYPE_WINDOW_CONTENT_CHANGED while idle).
+     */
+    private fun applyServiceEventProfile(networkAutomationActive: Boolean) {
+        isNetworkAutomationMode = networkAutomationActive
+        val info = serviceInfo ?: AccessibilityServiceInfo()
+
+        if (networkAutomationActive) {
+            info.eventTypes = AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED or
+                AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED
+            info.packageNames = SETTINGS_PACKAGES
+            info.notificationTimeout = 50L
+            info.flags = AccessibilityServiceInfo.DEFAULT
+        } else {
+            var idleEvents = 0
+            if (cachedMasterEnabled && cachedAutoDisableEnabled && cachedAutoDisablePackages.isNotEmpty()) {
+                idleEvents = idleEvents or AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
+            }
+            if (cachedMasterEnabled && cachedDoubleTapEnabled) {
+                idleEvents = idleEvents or AccessibilityEvent.TYPE_VIEW_CLICKED
+            }
+            info.eventTypes = idleEvents
+            info.packageNames = null
+            info.notificationTimeout = 100L
+            info.flags = AccessibilityServiceInfo.DEFAULT
+        }
+        info.feedbackType = AccessibilityServiceInfo.FEEDBACK_GENERIC
+
+        try {
+            serviceInfo = info
+        } catch (e: Exception) {
+            Log.w(TAG, "Unable to dynamically update AccessibilityServiceInfo", e)
+        }
+    }
+
+    fun setNetworkAutomationMode(active: Boolean) {
+        mainHandler.post {
+            mainHandler.removeCallbacks(disarmServiceInfoRunnable)
+            applyServiceEventProfile(networkAutomationActive = active)
+            if (active) {
+                mainHandler.postDelayed(disarmServiceInfoRunnable, 8_500L)
+            }
+        }
+    }
 
     private fun triggerFeedback() {
         try {
-            val prefs = getSharedPreferences("com.example.vvpixel.SETTINGS", Context.MODE_PRIVATE)
-            val vibrationEnabled = prefs.getBoolean("lock_vibration_enabled", true)
-            if (vibrationEnabled) {
-                val intensity = prefs.getFloat("lock_vibration_intensity", 0.5f)
-                val duration = (10 + (intensity * 40)).toLong()
-                val vibrator = getSystemService(Context.VIBRATOR_SERVICE) as? android.os.Vibrator
-                vibrator?.let {
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                        val amplitude = (50 + (intensity * 205)).toInt().coerceIn(1, 255)
-                        try {
-                            it.vibrate(android.os.VibrationEffect.createOneShot(duration, amplitude))
-                        } catch (e: Exception) {
-                            try { it.vibrate(duration) } catch (ex: Exception) {}
-                        }
-                    } else {
-                        @Suppress("DEPRECATION")
-                        try {
-                            it.vibrate(duration)
-                        } catch (ex: Exception) {}
+            if (!cachedVibrationEnabled) return
+            val intensity = cachedVibrationIntensity
+            val duration = (10 + (intensity * 40)).toLong()
+            val vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                val vm = getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager
+                vm?.defaultVibrator
+            } else {
+                @Suppress("DEPRECATION")
+                getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
+            }
+            vibrator?.let {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    val amplitude = (50 + (intensity * 205)).toInt().coerceIn(1, 255)
+                    try {
+                        it.vibrate(VibrationEffect.createOneShot(duration, amplitude))
+                    } catch (_: Exception) {
+                    }
+                } else {
+                    @Suppress("DEPRECATION")
+                    try {
+                        it.vibrate(duration)
+                    } catch (_: Exception) {
                     }
                 }
             }
@@ -50,20 +145,17 @@ class VVPixelAccessibilityService : AccessibilityService() {
 
     private val receiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
-            if (!AccessibilityMasterState.isEnabled(this@VVPixelAccessibilityService)) return
-            Log.d(TAG, "Screen Lock broadcast received: ${intent?.action}")
+            if (!cachedMasterEnabled) return
             if (intent?.action == ACTION_LOCK) {
                 triggerFeedback()
-                val success = performGlobalAction(GLOBAL_ACTION_LOCK_SCREEN)
-                Log.d(TAG, "Lock screen execution result: $success")
+                performGlobalAction(GLOBAL_ACTION_LOCK_SCREEN)
             }
         }
     }
 
     private val ringerReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
-            if (!AccessibilityMasterState.isEnabled(this@VVPixelAccessibilityService)) return
-            Log.d(TAG, "Ringer mode changed broadcast received dynamically in AccessibilityService.")
+            if (!cachedMasterEnabled) return
             context?.let {
                 RingerToggleWidget.updateAllWidgetsAndTile(it)
             }
@@ -75,6 +167,11 @@ class VVPixelAccessibilityService : AccessibilityService() {
         Log.d(TAG, "VV Pixel Accessibility Service Connected.")
         instance = this
         isServiceRunning = true
+
+        prefs = getSharedPreferences("com.example.vvpixel.SETTINGS", Context.MODE_PRIVATE)
+        refreshCachedPrefs()
+        prefs.registerOnSharedPreferenceChangeListener(prefListener)
+        applyServiceEventProfile(networkAutomationActive = NetworkToggleManager.getActiveSessionSnapshot() != null)
 
         val filter = IntentFilter(ACTION_LOCK)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -95,17 +192,16 @@ class VVPixelAccessibilityService : AccessibilityService() {
         ShakeTorchService.startServiceIfEnabled(this)
     }
 
-    private val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())
-
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        if (!AccessibilityMasterState.isEnabled(this)) return
+        if (!cachedMasterEnabled) return
         val evt = event ?: return
+        val eventType = evt.eventType
 
         // 0. Armed 5G / LTE Network Preference Automation
         val networkSession = NetworkToggleManager.getActiveSessionSnapshot()
         if (networkSession != null &&
-            (evt.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED ||
-                evt.eventType == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED)
+            (eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED ||
+                eventType == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED)
         ) {
             val eventPkg = evt.packageName?.toString() ?: ""
             if (isSettingsPackage(eventPkg)) {
@@ -122,41 +218,33 @@ class VVPixelAccessibilityService : AccessibilityService() {
         }
 
         // 1. Auto-disable trigger for selected sensitive/banking apps
-        if (evt.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
-            val packageName = evt.packageName?.toString() ?: return
-            if (packageName.isNotBlank() &&
-                packageName != this.packageName &&
-                !packageName.contains("systemui") &&
-                !packageName.contains("launcher") &&
-                !packageName.contains("nexuslauncher")
-            ) {
-                if (AccessibilityMasterState.isAutoDisableOnAppsEnabled(this)) {
-                    val targetPackages = AccessibilityMasterState.getAutoDisablePackages(this)
-                    if (targetPackages.contains(packageName)) {
-                        Log.d(TAG, "Selected target app opened: $packageName -> Triggering auto disableSelf()")
-                        disableCurrentService(this)
-                        return
-                    }
+        if (eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED && cachedAutoDisableEnabled) {
+            val targets = cachedAutoDisablePackages
+            if (targets.isNotEmpty()) {
+                val packageName = evt.packageName?.toString() ?: return
+                if (packageName.isNotBlank() &&
+                    packageName != this.packageName &&
+                    targets.contains(packageName)
+                ) {
+                    Log.d(TAG, "Selected target app opened: $packageName -> Triggering auto disableSelf()")
+                    disableCurrentService(this)
+                    return
                 }
             }
         }
 
         // 2. Double tap home/launcher area to lock screen
-        if (evt.eventType == AccessibilityEvent.TYPE_VIEW_CLICKED) {
-            val pkg = evt.packageName?.toString() ?: ""
+        if (eventType == AccessibilityEvent.TYPE_VIEW_CLICKED && cachedDoubleTapEnabled) {
+            val pkg = evt.packageName?.toString() ?: return
             if (pkg.contains("launcher") || pkg.contains("nexuslauncher")) {
                 val className = evt.className?.toString() ?: ""
                 if (className.contains("Workspace") || className.contains("CellLayout") ||
                     className.contains("DragLayer") || className.contains("Launcher") ||
-                    className.contains("NoClickThroughLayout")) {
-
-                    val currentTime = System.currentTimeMillis()
+                    className.contains("NoClickThroughLayout")
+                ) {
+                    val currentTime = SystemClock.elapsedRealtime()
                     val diff = currentTime - lastHomeClickTime
-
-                    val prefs = getSharedPreferences("com.example.vvpixel.SETTINGS", Context.MODE_PRIVATE)
-                    val isDoubleTapEnabled = prefs.getBoolean("double_tap_to_lock_enabled", true)
-
-                    if (isDoubleTapEnabled && diff in 80..400) {
+                    if (diff in 80..400) {
                         triggerFeedback()
                         performGlobalAction(GLOBAL_ACTION_LOCK_SCREEN)
                     }
@@ -174,16 +262,10 @@ class VVPixelAccessibilityService : AccessibilityService() {
 
     private fun handleNetworkToggleAutomation(session: NetworkToggleManager.SessionSnapshot) {
         val root = rootInActiveWindow ?: return
-        val now = android.os.SystemClock.elapsedRealtime()
+        val now = SystemClock.elapsedRealtime()
 
-        // Check if the network choice dialog is already visible on screen
         val dialogOptions = findNetworkDialogOptions(root)
         if (dialogOptions.fiveGNode != null && dialogOptions.lteNode != null) {
-            if (now - session.lastClickAtElapsed < 250L &&
-                session.step == NetworkToggleManager.AutomationStep.WAIT_SETTINGS_LIST
-            ) {
-                // Allow click transition to settle briefly
-            }
             NetworkToggleManager.advanceToDialogStep()
             performDialogSelection(dialogOptions, session.targetMode)
             return
@@ -195,20 +277,17 @@ class VVPixelAccessibilityService : AccessibilityService() {
             val prefRowNode = findPreferredNetworkRow(root)
             if (prefRowNode != null) {
                 val clickable = findClickableAncestor(prefRowNode) ?: prefRowNode
-                val clicked = clickable.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK)
-                Log.d(TAG, "Clicked 'Preferred network type' row -> $clicked")
+                val clicked = clickable.performAction(AccessibilityNodeInfo.ACTION_CLICK)
                 if (clicked) {
                     NetworkToggleManager.advanceToDialogStep()
                 }
                 return
             }
 
-            // Not visible yet: scroll forward up to 6 times
             if (session.scrollAttempts < 6 && (now - session.lastScrollAtElapsed) >= 350L) {
                 val scrollable = findScrollableNode(root)
                 if (scrollable != null) {
-                    val scrolled = scrollable.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)
-                    Log.d(TAG, "Scrolling Mobile Network settings to find Preferred network type (attempt ${session.scrollAttempts + 1}) -> $scrolled")
+                    scrollable.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)
                     NetworkToggleManager.recordScrollAttempt()
                 }
             }
@@ -216,7 +295,7 @@ class VVPixelAccessibilityService : AccessibilityService() {
     }
 
     private data class NetworkOptionNode(
-        val clickableNode: android.view.accessibility.AccessibilityNodeInfo,
+        val clickableNode: AccessibilityNodeInfo,
         val isChecked: Boolean
     )
 
@@ -233,7 +312,7 @@ class VVPixelAccessibilityService : AccessibilityService() {
         val lte = options.lteNode ?: return
 
         val chosenMode: NetworkToggleManager.NetworkMode
-        val nodeToClick: android.view.accessibility.AccessibilityNodeInfo
+        val nodeToClick: AccessibilityNodeInfo
 
         when (targetMode) {
             NetworkToggleManager.TargetMode.FORCE_5G -> {
@@ -265,8 +344,7 @@ class VVPixelAccessibilityService : AccessibilityService() {
         }
 
         NetworkToggleManager.disarmSession()
-        val clicked = nodeToClick.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK)
-        Log.d(TAG, "Selected network option ${chosenMode.label} -> $clicked")
+        val clicked = nodeToClick.performAction(AccessibilityNodeInfo.ACTION_CLICK)
 
         if (clicked) {
             NetworkToggleManager.confirmModeAndSyncUi(this, chosenMode)
@@ -299,7 +377,7 @@ class VVPixelAccessibilityService : AccessibilityService() {
         }, 420L)
     }
 
-    private fun findPreferredNetworkRow(root: android.view.accessibility.AccessibilityNodeInfo): android.view.accessibility.AccessibilityNodeInfo? {
+    private fun findPreferredNetworkRow(root: AccessibilityNodeInfo): AccessibilityNodeInfo? {
         val allNodes = collectNodes(root)
         for (node in allNodes) {
             val text = node.text?.toString()?.trim() ?: continue
@@ -313,7 +391,7 @@ class VVPixelAccessibilityService : AccessibilityService() {
         return null
     }
 
-    private fun findNetworkDialogOptions(root: android.view.accessibility.AccessibilityNodeInfo): NetworkDialogOptions {
+    private fun findNetworkDialogOptions(root: AccessibilityNodeInfo): NetworkDialogOptions {
         val allNodes = collectNodes(root)
         var fiveG: NetworkOptionNode? = null
         var lte: NetworkOptionNode? = null
@@ -355,16 +433,18 @@ class VVPixelAccessibilityService : AccessibilityService() {
     }
 
     private fun isRowChecked(
-        labelNode: android.view.accessibility.AccessibilityNodeInfo,
-        rowContainer: android.view.accessibility.AccessibilityNodeInfo
+        labelNode: AccessibilityNodeInfo,
+        rowContainer: AccessibilityNodeInfo
     ): Boolean {
+        @Suppress("DEPRECATION")
         if (labelNode.isChecked || rowContainer.isChecked) return true
         val rowChildren = collectNodes(rowContainer)
+        @Suppress("DEPRECATION")
         return rowChildren.any { it.isChecked }
     }
 
-    private fun findClickableAncestor(node: android.view.accessibility.AccessibilityNodeInfo): android.view.accessibility.AccessibilityNodeInfo? {
-        var current: android.view.accessibility.AccessibilityNodeInfo? = node
+    private fun findClickableAncestor(node: AccessibilityNodeInfo): AccessibilityNodeInfo? {
+        var current: AccessibilityNodeInfo? = node
         var depth = 0
         while (current != null && depth < 5) {
             if (current.isClickable) return current
@@ -374,16 +454,16 @@ class VVPixelAccessibilityService : AccessibilityService() {
         return null
     }
 
-    private fun findScrollableNode(root: android.view.accessibility.AccessibilityNodeInfo): android.view.accessibility.AccessibilityNodeInfo? {
+    private fun findScrollableNode(root: AccessibilityNodeInfo): AccessibilityNodeInfo? {
         val allNodes = collectNodes(root)
         return allNodes.firstOrNull { it.isScrollable }
     }
 
-    private fun collectNodes(root: android.view.accessibility.AccessibilityNodeInfo): List<android.view.accessibility.AccessibilityNodeInfo> {
-        val result = ArrayList<android.view.accessibility.AccessibilityNodeInfo>(64)
-        val queue = ArrayDeque<android.view.accessibility.AccessibilityNodeInfo>()
+    private fun collectNodes(root: AccessibilityNodeInfo): List<AccessibilityNodeInfo> {
+        val result = ArrayList<AccessibilityNodeInfo>(64)
+        val queue = ArrayDeque<AccessibilityNodeInfo>()
         queue.add(root)
-        while (queue.isNotEmpty() && result.size < 400) {
+        while (queue.isNotEmpty() && result.size < 300) {
             val node = queue.removeFirst()
             result.add(node)
             val count = node.childCount
@@ -402,10 +482,16 @@ class VVPixelAccessibilityService : AccessibilityService() {
         Log.d(TAG, "VV Pixel Accessibility Service Destroyed.")
         mainHandler.removeCallbacksAndMessages(null)
         NetworkToggleManager.disarmSession()
+        if (::prefs.isInitialized) {
+            try {
+                prefs.unregisterOnSharedPreferenceChangeListener(prefListener)
+            } catch (_: Exception) {
+            }
+        }
         instance = null
         if (isRegistered) {
-            try { unregisterReceiver(receiver) } catch (e: Exception) {}
-            try { unregisterReceiver(ringerReceiver) } catch (e: Exception) {}
+            try { unregisterReceiver(receiver) } catch (_: Exception) {}
+            try { unregisterReceiver(ringerReceiver) } catch (_: Exception) {}
             isRegistered = false
         }
         isServiceRunning = false
@@ -415,8 +501,21 @@ class VVPixelAccessibilityService : AccessibilityService() {
     companion object {
         private const val TAG = "VVPixelAccessService"
         const val ACTION_LOCK = "com.example.vvpixel.ACTION_LOCK"
+        private val SETTINGS_PACKAGES = arrayOf(
+            "com.android.settings",
+            "com.google.android.settings",
+            "com.android.phone"
+        )
+
+        @Volatile
         var isServiceRunning = false
+
+        @Volatile
         var instance: VVPixelAccessibilityService? = null
+
+        fun setNetworkAutomationActive(active: Boolean) {
+            instance?.setNetworkAutomationMode(active)
+        }
 
         fun disableCurrentService(context: Context): Boolean {
             val currentInstance = instance
@@ -444,7 +543,8 @@ class VVPixelAccessibilityService : AccessibilityService() {
                     for (info in runningServices) {
                         val serviceInfo = info.resolveInfo?.serviceInfo
                         if (serviceInfo != null && serviceInfo.packageName == context.packageName &&
-                            (serviceInfo.name == VVPixelAccessibilityService::class.java.name || serviceInfo.name.endsWith("VVPixelAccessibilityService"))) {
+                            (serviceInfo.name == VVPixelAccessibilityService::class.java.name || serviceInfo.name.endsWith("VVPixelAccessibilityService"))
+                        ) {
                             return true
                         }
                     }
@@ -465,7 +565,8 @@ class VVPixelAccessibilityService : AccessibilityService() {
                     val componentNameString = colonSplitter.next()
                     if (componentNameString.equals(expectedComponentName, ignoreCase = true) ||
                         componentNameString.equals(expectedShortName, ignoreCase = true) ||
-                        componentNameString.equals(expectedFullName, ignoreCase = true)) {
+                        componentNameString.equals(expectedFullName, ignoreCase = true)
+                    ) {
                         return true
                     }
                 }

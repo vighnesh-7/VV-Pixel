@@ -102,6 +102,7 @@ object NetworkToggleManager {
             enteredSettings = false
             Log.d(TAG, "Armed 5G/LTE toggle session (target=$targetMode, ttl=${SESSION_TTL_MS}ms)")
         }
+        VVPixelAccessibilityService.setNetworkAutomationActive(true)
     }
 
     fun disarmSession() {
@@ -111,10 +112,12 @@ object NetworkToggleManager {
             scrollAttempts = 0
             enteredSettings = false
         }
+        VVPixelAccessibilityService.setNetworkAutomationActive(false)
     }
 
     fun getActiveSessionSnapshot(): SessionSnapshot? {
-        synchronized(sessionLock) {
+        var expired = false
+        val snapshot = synchronized(sessionLock) {
             if (currentStep == AutomationStep.IDLE || currentStep == AutomationStep.DONE) {
                 return null
             }
@@ -123,9 +126,10 @@ object NetworkToggleManager {
                 Log.d(TAG, "Network toggle session expired after TTL.")
                 currentStep = AutomationStep.IDLE
                 enteredSettings = false
-                return null
+                expired = true
+                return@synchronized null
             }
-            return SessionSnapshot(
+            SessionSnapshot(
                 step = currentStep,
                 targetMode = currentTarget,
                 expiresAtElapsed = expiresAtElapsed,
@@ -135,6 +139,10 @@ object NetworkToggleManager {
                 enteredSettings = enteredSettings
             )
         }
+        if (expired) {
+            VVPixelAccessibilityService.setNetworkAutomationActive(false)
+        }
+        return snapshot
     }
 
     fun markEnteredSettings() {

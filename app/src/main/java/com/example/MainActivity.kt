@@ -1,339 +1,215 @@
 @file:OptIn(ExperimentalMaterial3Api::class)
 package com.example
 
-import android.Manifest
-import androidx.compose.material3.ExperimentalMaterial3Api
+import android.app.PendingIntent
+import android.appwidget.AppWidgetManager
+import android.content.BroadcastReceiver
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
+import android.content.IntentFilter
+import android.content.SharedPreferences
 import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
-import android.app.PendingIntent
-import android.appwidget.AppWidgetManager
-import android.content.ComponentName
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
+import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
-import android.os.VibrationEffect
-import android.os.SystemClock
 import android.provider.Settings
 import android.widget.Toast
-import android.service.quicksettings.TileService
 import androidx.activity.ComponentActivity
-import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.*
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material.icons.filled.Apps
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.DarkMode
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.LightMode
+import androidx.compose.material.icons.filled.Lightbulb
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Security
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
-import android.content.SharedPreferences
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
-import androidx.compose.foundation.Canvas
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.ui.theme.MyApplicationTheme
 import kotlin.math.abs
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.Shadow
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.animation.core.*
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.ui.draw.scale
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.res.painterResource
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
-import android.app.AlarmManager
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.graphics.Path
-import java.net.NetworkInterface
-import java.net.InetAddress
-import java.net.InetSocketAddress
-import java.net.Inet4Address
-import java.util.Collections
-import java.util.concurrent.ConcurrentHashMap
-import android.net.nsd.NsdManager
-import android.net.nsd.NsdServiceInfo
-import kotlinx.coroutines.sync.Semaphore
-import kotlinx.coroutines.sync.withPermit
-import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.async
-import kotlinx.coroutines.withContext
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeoutOrNull
-import kotlinx.coroutines.delay
-
-data class HotspotClient(
-    val ip: String,
-    val hostname: String?,
-    val isReachable: Boolean,
-    val nickname: String? = null,
-    val mac: String? = null,
-    val manufacturer: String? = null,
-    val pingMs: Long? = null
-)
-
-val MAC_OUI_MAP = mapOf(
-    "00:00:0c" to "Cisco",
-    "00:03:7f" to "Atheros",
-    "00:05:5d" to "D-Link",
-    "00:0d:4b" to "Roku",
-    "00:10:e0" to "Intel",
-    "00:11:22" to "Sony",
-    "00:14:22" to "Dell",
-    "00:16:3e" to "Xen",
-    "00:1c:c0" to "HP",
-    "00:1e:c9" to "Dell",
-    "00:21:70" to "Dell",
-    "00:23:45" to "Apple",
-    "00:25:00" to "Apple / Airport",
-    "00:26:bb" to "Apple",
-    "24:a0:74" to "Apple iDevice",
-    "28:cf:da" to "Apple iPhone",
-    "38:ca:da" to "Apple MacBook",
-    "3c:15:c2" to "Apple iPad",
-    "40:4d:7f" to "Apple",
-    "48:d7:05" to "Apple",
-    "50:bc:96" to "Apple",
-    "54:26:96" to "Apple",
-    "5c:ad:cf" to "Apple",
-    "60:03:08" to "Apple",
-    "64:20:0c" to "Apple",
-    "64:b9:e8" to "Apple",
-    "68:5b:35" to "Apple",
-    "6c:40:08" to "Apple",
-    "70:11:24" to "Apple",
-    "70:56:81" to "Apple",
-    "74:e1:b6" to "Apple",
-    "78:31:c1" to "Apple",
-    "7c:04:d0" to "Apple",
-    "7c:c5:37" to "Apple",
-    "80:49:71" to "Apple",
-    "80:ea:96" to "Apple",
-    "84:38:35" to "Sony",
-    "84:8e:0c" to "Apple",
-    "8c:2d:aa" to "Apple",
-    "8c:fe:57" to "Apple",
-    "90:27:e4" to "Apple",
-    "90:72:40" to "Apple",
-    "94:94:26" to "Apple",
-    "9c:04:eb" to "Apple",
-    "a4:77:33" to "Apple",
-    "a8:5b:78" to "Apple",
-    "a8:fa:d8" to "Apple",
-    "b8:09:8a" to "Apple",
-    "b8:17:c2" to "Apple",
-    "b8:27:eb" to "Raspberry Pi",
-    "b8:e8:56" to "Apple",
-    "c0:1a:da" to "Apple",
-    "c0:cc:f8" to "Apple",
-    "c8:1e:e7" to "Apple",
-    "c8:6e:31" to "Apple",
-    "c8:85:50" to "Apple",
-    "c8:b5:b7" to "Apple",
-    "cc:25:ef" to "Apple",
-    "cc:29:f5" to "Apple",
-    "d0:03:4b" to "Apple",
-    "d0:25:98" to "Apple",
-    "d0:a6:37" to "Apple",
-    "d4:dc:cd" to "Apple",
-    "d8:1c:79" to "Apple",
-    "d8:30:62" to "Apple",
-    "d8:a2:5e" to "Apple",
-    "d8:bb:2c" to "Apple",
-    "dc:2b:61" to "Apple",
-    "dc:41:5f" to "Apple",
-    "e0:b9:ba" to "Apple",
-    "e0:c9:7a" to "Apple",
-    "e0:db:55" to "Apple",
-    "e4:25:e9" to "Apple",
-    "e4:e4:ab" to "Apple",
-    "ec:2c:e2" to "Apple",
-    "ec:35:86" to "Apple",
-    "ec:ad:b8" to "Apple",
-    "f0:18:98" to "Apple",
-    "f0:79:60" to "Apple",
-    "f0:99:bf" to "Apple",
-    "f0:c1:f1" to "Apple",
-    "f4:0f:24" to "Apple",
-    "f4:1b:a1" to "Apple",
-    "f4:37:b7" to "Apple",
-    "f4:f9:51" to "Apple",
-    "fc:fc:48" to "Apple",
-    "00:1a:11" to "Google",
-    "3c:5a:37" to "Google Pixel",
-    "3c:5c:c4" to "Google",
-    "d8:eb:97" to "Google",
-    "f4:f5:d8" to "Google Nest",
-    "ec:1a:59" to "Samsung",
-    "1c:5a:3e" to "Samsung",
-    "dc:e5:35" to "Samsung",
-    "d0:37:42" to "Samsung",
-    "38:2d:c8" to "Samsung Galaxy",
-    "cc:3a:61" to "Samsung",
-    "00:23:76" to "HTC",
-    "00:0e:35" to "Intel",
-    "00:1b:21" to "Intel",
-    "00:21:5a" to "Intel Desktop/Laptop",
-    "10:4a:7d" to "Intel",
-    "a4:17:31" to "Intel",
-    "2c:56:dc" to "Intel Centrino",
-    "e4:a7:a0" to "Intel",
-    "fc:77:74" to "Intel WiFi Card",
-    "e8:4e:06" to "Intel",
-    "30:52:cb" to "Intel",
-    "e0:d5:5e" to "Intel",
-    "14:91:82" to "Intel Wireless",
-    "4c:34:88" to "Intel",
-    "70:cd:0d" to "Intel",
-    "7c:d3:0a" to "Intel",
-    "80:c5:f2" to "Intel Core",
-    "a0:c5:89" to "Intel",
-    "00:14:d1" to "TRENDnet",
-    "00:1d:73" to "Arista",
-    "34:57:60" to "Xiaomi",
-    "60:eed:f2" to "Xiaomi",
-    "9c:99:a0" to "Xiaomi Redmi",
-    "ac:c1:ee" to "Xiaomi Poco",
-    "d4:97:0b" to "Xiaomi",
-    "fc:64:3a" to "Xiaomi Smart Home",
-    "24:df:6a" to "Xiaomi",
-    "64:9a:12" to "Xiaomi",
-    "b0:3c:e5" to "Xiaomi",
-    "c0:2a:4d" to "Xiaomi",
-    "d8:15:0d" to "Xiaomi",
-    "e4:46:da" to "Xiaomi",
-    "00:1e:e5" to "Espressif IoT",
-    "24:0a:c4" to "Espressif ESP32",
-    "30:ae:a4" to "Espressif ESP8266",
-    "4c:11:ae" to "Espressif Systems",
-    "54:5a:a6" to "Espressif",
-    "68:c6:3a" to "Espressif",
-    "70:03:9f" to "Espressif",
-    "74:ec:b2" to "Espressif Systems",
-    "80:7d:3a" to "Espressif",
-    "84:0d:8e" to "Espressif",
-    "84:f3:eb" to "Espressif Systems",
-    "90:97:d5" to "Espressif ESP32-S3",
-    "a0:20:a6" to "Espressif",
-    "a4:7b:2c" to "Espressif Systems",
-    "ac:0b:fb" to "Espressif Systems",
-    "ac:d0:74" to "Espressif",
-    "b4:e6:2d" to "Espressif",
-    "c4:4f:33" to "Espressif Systems",
-    "c8:2b:96" to "Espressif",
-    "d8:a0:1d" to "Espressif Systems",
-    "e0:5a:1b" to "Espressif Systems",
-    "e8:68:e7" to "Espressif IoT"
-)
-
-fun lookupManufacturer(mac: String?): String {
-    if (mac.isNullOrEmpty() || mac == "00:00:00:00:00:00") return "Unknown Vendor"
-    val cleanMac = mac.replace(":", "").replace("-", "").lowercase()
-    if (cleanMac.length >= 6) {
-        val prefix = cleanMac.substring(0, 6)
-        val formattedPrefix = "${prefix.substring(0, 2)}:${prefix.substring(2, 4)}:${prefix.substring(4, 6)}"
-        return MAC_OUI_MAP[formattedPrefix] ?: "Generic Client"
-    }
-    return "Generic Client"
-}
 
 class MainActivity : ComponentActivity(), SensorEventListener {
 
     private var sensorManager: SensorManager? = null
     private var accelerometer: Sensor? = null
+    private var isPreviewSensorWanted = false
+    private var isPreviewSensorRegistered = false
+    private var isResumed = false
+    private var lastUiSensorUpdateMs = 0L
 
-    // State flow for dashboard real-time shake preview
+    // State holder for the shake visualizer only (isolated reads avoid recomposing full dashboard)
     private val sensorX = mutableFloatStateOf(0f)
-    private val sensorY = mutableFloatStateOf(0f)
-    private val sensorZ = mutableFloatStateOf(0f)
 
-    private var ringerReceiver: android.content.BroadcastReceiver? = null
+    private var ringerReceiver: BroadcastReceiver? = null
+
+    private fun setPreviewSensorEnabled(enabled: Boolean) {
+        isPreviewSensorWanted = enabled
+        syncPreviewSensorRegistration()
+    }
+
+    private fun syncPreviewSensorRegistration() {
+        val shouldRegister = isResumed && isPreviewSensorWanted
+        if (shouldRegister && !isPreviewSensorRegistered) {
+            accelerometer?.let {
+                // Batched 100ms preview sampling so opening the dashboard doesn't spike battery
+                sensorManager?.registerListener(this, it, 80_000, 100_000)
+                isPreviewSensorRegistered = true
+            }
+        } else if (!shouldRegister && isPreviewSensorRegistered) {
+            sensorManager?.unregisterListener(this)
+            isPreviewSensorRegistered = false
+            sensorX.floatValue = 0f
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
 
-        // Request to turn the screen on, dismiss lockscreen/keyguard, and keep the screen awake
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
-            setShowWhenLocked(true)
-            setTurnScreenOn(true)
-        } else {
-            @Suppress("DEPRECATION")
-            window.addFlags(
-                android.view.WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or
-                android.view.WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON
-            )
-        }
-        val keyguardManager = getSystemService(Context.KEYGUARD_SERVICE) as android.app.KeyguardManager
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            keyguardManager.requestDismissKeyguard(this, null)
-        } else {
-            @Suppress("DEPRECATION")
-            window.addFlags(android.view.WindowManager.LayoutParams.FLAG_DISMISS_KEYGUARD)
-        }
-        window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-
-        // Setup SensorManager for in-app physics visualizer preview
-        sensorManager = getSystemService(Context.SENSOR_SERVICE) as SensorManager
+        sensorManager = getSystemService(Context.SENSOR_SERVICE) as? SensorManager
         accelerometer = sensorManager?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
 
         setContent {
             MyApplicationTheme {
+                val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
                 Scaffold(
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .nestedScroll(scrollBehavior.nestedScrollConnection),
+                    containerColor = MaterialTheme.colorScheme.background,
                     topBar = {
-                        CenterAlignedTopAppBar(
+                        TopAppBar(
                             title = {
-                                Text(
-                                    "VV Pixel Enhancer",
-                                    fontWeight = FontWeight.Bold,
-                                    fontFamily = FontFamily.SansSerif
-                                )
+                                Column {
+                                    Text(
+                                        text = "VV Pixel",
+                                        style = MaterialTheme.typography.titleLarge.copy(
+                                            fontWeight = FontWeight.Bold
+                                        ),
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Text(
+                                        text = "Pixel Companion Utility",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
                             },
-                            colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
-                                containerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(3.dp)
+                            scrollBehavior = scrollBehavior,
+                            colors = TopAppBarDefaults.topAppBarColors(
+                                containerColor = MaterialTheme.colorScheme.background,
+                                scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer
                             )
                         )
                     }
                 ) { innerPadding ->
-                    DashboardScreen(
-                        modifier = Modifier.padding(innerPadding),
-                        sensorX = sensorX.floatValue,
-                        sensorY = sensorY.floatValue,
-                        sensorZ = sensorZ.floatValue
-                    )
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(innerPadding),
+                        contentAlignment = Alignment.TopCenter
+                    ) {
+                        DashboardScreen(
+                            modifier = Modifier.widthIn(max = 640.dp),
+                            sensorXProvider = { sensorX.floatValue },
+                            onShakeVisualizerActiveChanged = { enabled ->
+                                setPreviewSensorEnabled(enabled)
+                            }
+                        )
+                    }
                 }
             }
         }
@@ -341,19 +217,16 @@ class MainActivity : ComponentActivity(), SensorEventListener {
 
     override fun onResume() {
         super.onResume()
-        accelerometer?.let {
-            sensorManager?.registerListener(this, it, SensorManager.SENSOR_DELAY_UI)
-        }
+        isResumed = true
+        syncPreviewSensorRegistration()
 
         if (ringerReceiver == null) {
-            ringerReceiver = object : android.content.BroadcastReceiver() {
-                override fun onReceive(context: Context?, intent: android.content.Intent?) {
-                    context?.let {
-                        RingerToggleWidget.updateAllWidgetsAndTile(it)
-                    }
+            ringerReceiver = object : BroadcastReceiver() {
+                override fun onReceive(context: Context?, intent: Intent?) {
+                    context?.let { RingerToggleWidget.updateAllWidgetsAndTile(it) }
                 }
             }
-            val filter = android.content.IntentFilter(android.media.AudioManager.RINGER_MODE_CHANGED_ACTION)
+            val filter = IntentFilter(android.media.AudioManager.RINGER_MODE_CHANGED_ACTION)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 registerReceiver(ringerReceiver, filter, RECEIVER_EXPORTED)
             } else {
@@ -364,13 +237,13 @@ class MainActivity : ComponentActivity(), SensorEventListener {
 
     override fun onPause() {
         super.onPause()
-        sensorManager?.unregisterListener(this)
+        isResumed = false
+        syncPreviewSensorRegistration()
 
         ringerReceiver?.let {
             try {
                 unregisterReceiver(it)
-            } catch (e: Exception) {
-                // Ignore
+            } catch (_: Exception) {
             }
             ringerReceiver = null
         }
@@ -378,264 +251,15 @@ class MainActivity : ComponentActivity(), SensorEventListener {
 
     override fun onSensorChanged(event: SensorEvent?) {
         if (event == null || event.sensor.type != Sensor.TYPE_ACCELEROMETER) return
+        val now = SystemClock.elapsedRealtime()
+        if (now - lastUiSensorUpdateMs < 80L) return
+        lastUiSensorUpdateMs = now
         sensorX.floatValue = event.values[0]
-        sensorY.floatValue = event.values[1]
-        sensorZ.floatValue = event.values[2]
     }
 
     override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {
         // No-op
     }
-}
-
-fun getActiveSubnets(): List<String> {
-    val subnets = mutableListOf<String>()
-    try {
-        val interfaces = NetworkInterface.getNetworkInterfaces() ?: return listOf("192.168.43.")
-        for (iface in Collections.list(interfaces)) {
-            if (iface.isLoopback || !iface.isUp) continue
-            for (addr in Collections.list(iface.inetAddresses)) {
-                if (addr.isLoopbackAddress || addr !is Inet4Address) continue
-                val ip = addr.hostAddress ?: continue
-                if (ip.startsWith("192.168.") || ip.startsWith("10.") || ip.startsWith("172.")) {
-                    val prefix = ip.substringBeforeLast('.') + '.'
-                    subnets.add(prefix)
-                }
-            }
-        }
-    } catch (e: Exception) {
-        e.printStackTrace()
-    }
-    return subnets.distinct().ifEmpty { listOf("192.168.43.") }
-}
-
-fun ipToNumericValue(ip: String): Long {
-    return try {
-        val p = ip.split(".")
-        if (p.size == 4)
-            (p[0].toLong() shl 24) + (p[1].toLong() shl 16) + (p[2].toLong() shl 8) + p[3].toLong()
-        else 0L
-    } catch (e: Exception) { 0L }
-}
-
-fun parseArpForSubnet(
-    subnetPrefix: String,
-    sharedPrefs: android.content.SharedPreferences
-): Map<String, HotspotClient> {
-    val result = mutableMapOf<String, HotspotClient>()
-    try {
-        val reader = java.io.BufferedReader(java.io.FileReader("/proc/net/arp"))
-        reader.use { br ->
-            br.readLine() // skip header
-            var line = br.readLine()
-            while (line != null) {
-                val parts = line.trim().split("\\s+".toRegex())
-                if (parts.size >= 4) {
-                    val ip    = parts[0]
-                    val flags = parts[2]  // "0x2" = valid, "0x0" = incomplete
-                    val mac   = parts[3]
-
-                    if (ip.startsWith(subnetPrefix) &&
-                        ip.matches(Regex("\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}")) &&
-                        flags != "0x0" &&
-                        mac != "00:00:00:00:00:00"
-                    ) {
-                        val cleanMac     = mac.takeIf { it.length >= 17 }
-                        val manufacturer = lookupManufacturer(cleanMac)
-                        val savedNick    = sharedPrefs.getString("device_nickname_$ip", null)
-                        result[ip] = HotspotClient(
-                            ip           = ip,
-                            hostname     = null,
-                            isReachable  = true,
-                            nickname     = savedNick,
-                            mac          = cleanMac,
-                            manufacturer = manufacturer,
-                            pingMs       = null
-                        )
-                    }
-                }
-                line = br.readLine()
-            }
-        }
-    } catch (e: Exception) {
-        e.printStackTrace()
-    }
-    return result
-}
-
-fun parseSystemHotspotDevices(sharedPrefs: android.content.SharedPreferences): List<HotspotClient> {
-    return parseArpForSubnet("", sharedPrefs).values.toList()
-}
-
-suspend fun measurePingMs(ip: String): Long? = withContext(Dispatchers.IO) {
-    return@withContext try {
-        withTimeoutOrNull(1_500L) {
-            val start = System.currentTimeMillis()
-            val proc  = Runtime.getRuntime().exec(arrayOf("ping", "-c", "1", "-w", "1", ip))
-            val exit  = proc.waitFor()
-            if (exit == 0) (System.currentTimeMillis() - start).coerceAtLeast(1) else null
-        }
-    } catch (e: Exception) { null }
-}
-
-suspend fun resolveHostname(ip: String): String? = withContext(Dispatchers.IO) {
-    return@withContext try {
-        withTimeoutOrNull(800L) {
-            val addr     = InetAddress.getByName(ip)
-            val hostname = addr.hostName
-            if (hostname.isNullOrEmpty() || hostname == ip) null else hostname
-        }
-    } catch (e: Exception) { null }
-}
-
-class MdnsNameCollector(context: Context) {
-    val names: ConcurrentHashMap<String, String> = ConcurrentHashMap()
-    private val nsdManager = context.getSystemService(Context.NSD_SERVICE) as NsdManager
-    private val listeners  = mutableListOf<NsdManager.DiscoveryListener>()
-
-    private val serviceTypes = listOf(
-        "_http._tcp.",
-        "_device-info._tcp.",
-        "_airplay._tcp.",
-        "_raop._tcp.",
-        "_googlecast._tcp.",
-        "_ipp._tcp.",
-        "_printer._tcp.",
-        "_smb._tcp.",
-        "_sftp-ssh._tcp.",
-        "_workstation._tcp."
-    )
-
-    fun startDiscovery() {
-        for (type in serviceTypes) {
-            val listener = object : NsdManager.DiscoveryListener {
-                override fun onStartDiscoveryFailed(serviceType: String, errorCode: Int) {}
-                override fun onStopDiscoveryFailed(serviceType: String, errorCode: Int)  {}
-                override fun onDiscoveryStarted(serviceType: String) {}
-                override fun onDiscoveryStopped(serviceType: String) {}
-                override fun onServiceLost(info: NsdServiceInfo) {}
-
-                override fun onServiceFound(info: NsdServiceInfo) {
-                    nsdManager.resolveService(info, object : NsdManager.ResolveListener {
-                        override fun onResolveFailed(si: NsdServiceInfo, errorCode: Int) {}
-                        override fun onServiceResolved(si: NsdServiceInfo) {
-                            val ip   = si.host?.hostAddress ?: return
-                            val name = si.serviceName
-                                ?.replace(Regex("\\s*\\(\\d+\\)$"), "")
-                                ?.takeIf { it.isNotBlank() && it != ip }
-                                ?: si.host?.hostName?.takeIf { it != ip }
-                                ?: return
-                            names[ip] = name
-                        }
-                    })
-                }
-            }
-            try {
-                nsdManager.discoverServices(type, NsdManager.PROTOCOL_DNS_SD, listener)
-                listeners.add(listener)
-            } catch (e: Exception) {}
-        }
-    }
-
-    fun stopDiscovery() {
-        for (l in listeners) {
-            try { nsdManager.stopServiceDiscovery(l) } catch (e: Exception) {}
-        }
-        listeners.clear()
-    }
-}
-
-suspend fun probeCommonPorts(ip: String): Boolean = withContext(Dispatchers.IO) {
-    val ports = intArrayOf(5353, 80, 443, 445, 22, 8080, 62078, 7000)
-    for (port in ports) {
-        var socket: java.net.Socket? = null
-        try {
-            socket = java.net.Socket()
-            socket.connect(InetSocketAddress(ip, port), 120)
-            return@withContext true
-        } catch (e: java.net.ConnectException) {
-            return@withContext true
-        } catch (e: Exception) {
-            val msg = e.message ?: ""
-            if (msg.contains("refused", ignoreCase = true) ||
-                msg.contains("reset",   ignoreCase = true)) {
-                return@withContext true
-            }
-        } finally {
-            try { socket?.close() } catch (e: Exception) {}
-        }
-    }
-    false
-}
-
-suspend fun scanHotspotSubnet(
-    context: Context,
-    subnetPrefix: String,
-    onProgress: (Int, Int) -> Unit,
-    sharedPrefs: android.content.SharedPreferences
-): List<HotspotClient> = withContext(Dispatchers.IO) {
-    val mdns = MdnsNameCollector(context)
-    mdns.startDiscovery()
-
-    val arpMap = parseArpForSubnet(subnetPrefix, sharedPrefs)
-    val totalIps  = 253
-    var completed = 0
-    val lock      = Any()
-    val semaphore = Semaphore(20)
-
-    val jobs = (2..254).map { lastOctet ->
-        async {
-            semaphore.withPermit {
-                val ip      = "$subnetPrefix$lastOctet"
-                val fromArp = arpMap[ip]
-                var alive = fromArp != null
-
-                if (!alive) {
-                    alive = withTimeoutOrNull(600L) {
-                        InetAddress.getByName(ip).isReachable(500)
-                    } ?: false
-                }
-
-                if (!alive) {
-                    alive = probeCommonPorts(ip)
-                }
-
-                synchronized(lock) {
-                    completed++
-                    onProgress(completed, totalIps)
-                }
-
-                if (!alive) return@withPermit null
-
-                val mdnsName = mdns.names[ip]
-                val hostname = mdnsName ?: resolveHostname(ip)
-                val ping = measurePingMs(ip)
-
-                val savedNick = sharedPrefs.getString("device_nickname_$ip", null)
-                HotspotClient(
-                    ip           = ip,
-                    hostname     = hostname,
-                    isReachable  = true,
-                    nickname     = savedNick,
-                    mac          = fromArp?.mac,
-                    manufacturer = fromArp?.manufacturer ?: lookupManufacturer(null),
-                    pingMs       = ping
-                )
-            }
-        }
-    }
-
-    val active = jobs.awaitAll().filterNotNull()
-    delay(800L)
-    mdns.stopDiscovery()
-
-    val result = active.map { client ->
-        val lateMdns = mdns.names[client.ip]
-        if (lateMdns != null && client.hostname == null) client.copy(hostname = lateMdns)
-        else client
-    }
-
-    result.sortedBy { ipToNumericValue(it.ip) }
 }
 
 private fun isAccessibilityServiceEnabled(context: Context): Boolean {
@@ -647,7 +271,7 @@ private fun previewLockVibration(context: Context, intensity: Float) {
         val duration = (10 + (intensity * 40)).toLong()
         val vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             val vibratorManager = context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager
-            vibratorManager?.defaultVibrator ?: (context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator)
+            vibratorManager?.defaultVibrator
         } else {
             @Suppress("DEPRECATION")
             context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
@@ -658,14 +282,14 @@ private fun previewLockVibration(context: Context, intensity: Float) {
                     val amplitude = (50 + (intensity * 205)).toInt().coerceIn(1, 255)
                     try {
                         it.vibrate(VibrationEffect.createOneShot(duration, amplitude))
-                    } catch (e: Exception) {
-                        try { it.vibrate(duration) } catch (ex: Exception) {}
+                    } catch (_: Exception) {
                     }
                 } else {
                     @Suppress("DEPRECATION")
                     try {
                         it.vibrate(duration)
-                    } catch (ex: Exception) {}
+                    } catch (_: Exception) {
+                    }
                 }
             }
         }
@@ -675,18 +299,66 @@ private fun previewLockVibration(context: Context, intensity: Float) {
 }
 
 @Composable
+fun DashboardSectionHeader(
+    title: String,
+    badgeText: String? = null
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 4.dp, vertical = 2.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(7.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.primary)
+            )
+            Text(
+                text = title.uppercase(),
+                style = MaterialTheme.typography.labelMedium.copy(
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.sp
+                ),
+                color = MaterialTheme.colorScheme.primary
+            )
+        }
+        if (!badgeText.isNullOrBlank()) {
+            Surface(
+                shape = RoundedCornerShape(10.dp),
+                color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.75f)
+            ) {
+                Text(
+                    text = badgeText,
+                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
 fun DashboardScreen(
     modifier: Modifier = Modifier,
-    sensorX: Float,
-    sensorY: Float,
-    sensorZ: Float
+    sensorX: Float = 0f,
+    sensorY: Float = 0f,
+    sensorZ: Float = 0f,
+    sensorXProvider: (() -> Float)? = null,
+    onShakeVisualizerActiveChanged: (Boolean) -> Unit = {}
 ) {
     val context = LocalContext.current
     val scrollState = rememberScrollState()
 
     // Permission States
     var hasWriteSettings by remember { mutableStateOf(Settings.System.canWrite(context)) }
-    var hasOverlayPermission by remember { mutableStateOf(Settings.canDrawOverlays(context)) }
     var hasDndPermission by remember {
         mutableStateOf(
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
@@ -699,28 +371,35 @@ fun DashboardScreen(
     }
 
     val sharedPrefs = remember(context) { context.getSharedPreferences("com.example.vvpixel.SETTINGS", Context.MODE_PRIVATE) }
-    
+
     // Hotspot Clients states
     val coroutineScope = rememberCoroutineScope()
+    var scanJob by remember { mutableStateOf<Job?>(null) }
     var isScanningHotspot by remember { mutableStateOf(false) }
     var scanProgress by remember { mutableStateOf(0f) }
-    val initialClients = remember(sharedPrefs) { parseSystemHotspotDevices(sharedPrefs) }
-    var detectedClients by remember { mutableStateOf<List<HotspotClient>>(initialClients) }
-    var selectedSubnetPrefix by remember { mutableStateOf("") }
-    var hasScannedInitially by remember { mutableStateOf(initialClients.isNotEmpty()) }
-    val detectedSubnets = remember(context) { getActiveSubnets() }
-    
-    if (selectedSubnetPrefix.isEmpty() && detectedSubnets.isNotEmpty()) {
-        selectedSubnetPrefix = detectedSubnets.first()
-    }
-    
-    // Nickname dialog state
-    var editingClientForNickname by remember { mutableStateOf<HotspotClient?>(null) }
-    var pendingNicknameInput by remember { mutableStateOf("") }
+    var detectedClients by remember { mutableStateOf<List<HotspotClient>>(emptyList()) }
+    var hasScannedInitially by remember { mutableStateOf(false) }
+    var detectedInterfaces by remember { mutableStateOf(getActiveNetworkInterfaces()) }
+    var selectedInterface by remember { mutableStateOf(detectedInterfaces.firstOrNull()) }
 
-    var isDoubleTapEnabled by remember { mutableStateOf(sharedPrefs.getBoolean("double_tap_to_lock_enabled", true)) }
+    fun refreshNetworkInterfaces(): HotspotNetworkInterface? {
+        val fresh = getActiveNetworkInterfaces()
+        detectedInterfaces = fresh
+        val current = selectedInterface
+        val resolved = when {
+            fresh.isEmpty() -> null
+            current == null -> fresh.first()
+            !current.isHotspot && fresh.any { it.isHotspot } -> fresh.first { it.isHotspot }
+            fresh.any { it.name == current.name && it.subnetPrefix == current.subnetPrefix } ->
+                fresh.first { it.name == current.name && it.subnetPrefix == current.subnetPrefix }
+            else -> fresh.first()
+        }
+        selectedInterface = resolved
+        return resolved
+    }
+
     var isLockVibrationEnabled by remember { mutableStateOf(sharedPrefs.getBoolean("lock_vibration_enabled", true)) }
-    var lockVibrationIntensity by remember { mutableStateOf(sharedPrefs.getFloat("lock_vibration_intensity", 0.5f)) }
+    var lockVibrationIntensity by remember { mutableFloatStateOf(sharedPrefs.getFloat("lock_vibration_intensity", 0.5f)) }
     var lastVibratePreviewTime by remember { mutableLongStateOf(0L) }
     var isShakeTorchEnabled by remember { mutableStateOf(sharedPrefs.getBoolean("shake_torch_enabled", false)) }
     var isMasterFeaturesEnabled by remember { mutableStateOf(AccessibilityMasterState.isEnabled(context)) }
@@ -729,15 +408,25 @@ fun DashboardScreen(
     var showAppPickerBottomSheet by remember { mutableStateOf(false) }
     var networkModePref by remember { mutableStateOf(NetworkToggleManager.getSavedMode(context)) }
 
-    // Checking of background services state
     var isAccessibilityRunning by remember {
         mutableStateOf(VVPixelAccessibilityService.isServiceRunning || isAccessibilityServiceEnabled(context))
     }
-    var isShakeTorchRunning by remember { mutableStateOf(ShakeTorchService.isServiceRunning) }
+
+    // Only activate the in-app accelerometer preview when Shake to Torch is enabled
+    LaunchedEffect(isShakeTorchEnabled) {
+        onShakeVisualizerActiveChanged(isShakeTorchEnabled)
+    }
 
     LaunchedEffect(Unit) {
         if (sharedPrefs.getBoolean("shake_torch_enabled", false)) {
             ShakeTorchService.startService(context)
+        }
+    }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            scanJob?.cancel()
+            onShakeVisualizerActiveChanged(false)
         }
     }
 
@@ -754,42 +443,33 @@ fun DashboardScreen(
         }
     }
 
-    // Refresh states instantly when window becomes active/resumed
-    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    // Refresh states when returning to dashboard
+    val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
-        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
-            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
                 hasWriteSettings = Settings.System.canWrite(context)
-                hasOverlayPermission = Settings.canDrawOverlays(context)
                 isAccessibilityRunning = VVPixelAccessibilityService.isServiceRunning || isAccessibilityServiceEnabled(context)
                 networkModePref = NetworkToggleManager.getSavedMode(context)
-                
+
                 val torchPref = sharedPrefs.getBoolean("shake_torch_enabled", false)
                 isShakeTorchEnabled = torchPref
                 if (torchPref && !ShakeTorchService.isServiceRunning) {
                     ShakeTorchService.startService(context)
                 }
-                isShakeTorchRunning = ShakeTorchService.isServiceRunning || torchPref
 
                 isMasterFeaturesEnabled = AccessibilityMasterState.isEnabled(context)
                 autoDisableOnAppsEnabled = AccessibilityMasterState.isAutoDisableOnAppsEnabled(context)
                 autoDisablePackages = AccessibilityMasterState.getAutoDisablePackages(context)
-                
+
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
                     val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as? android.app.NotificationManager
                     hasDndPermission = nm?.isNotificationPolicyAccessGranted == true
                 } else {
                     hasDndPermission = true
                 }
-                
-                // Live refresh connected devices on screen focus
-                val res = parseSystemHotspotDevices(sharedPrefs)
-                if (res.isNotEmpty() || !hasScannedInitially) {
-                    detectedClients = res
-                    hasScannedInitially = true
-                }
-                
 
+                refreshNetworkInterfaces()
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -798,7 +478,6 @@ fun DashboardScreen(
         }
     }
 
-    // Function to request automatic lock/calculator widget pinning
     fun requestPinWidget(providerClass: Class<*>, widgetName: String) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val appWidgetManager = AppWidgetManager.getInstance(context)
@@ -821,31 +500,44 @@ fun DashboardScreen(
         }
     }
 
+    val isA11yActive = isAccessibilityRunning && isMasterFeaturesEnabled
+    val grantedPermissionsCount = listOf(isAccessibilityRunning, hasWriteSettings, hasDndPermission).count { it }
+
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
             .verticalScroll(scrollState)
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(24.dp)
+            .padding(horizontal = 16.dp, vertical = 8.dp)
+            .navigationBarsPadding(),
+        verticalArrangement = Arrangement.spacedBy(22.dp)
     ) {
+        // ================= HERO LIVE STATUS OVERVIEW =================
+        HeroStatusBanner(
+            isAccessibilityActive = isA11yActive,
+            isShakeEnabled = isShakeTorchEnabled,
+            networkLabel = networkModePref.label,
+            grantedPermissions = grantedPermissionsCount,
+            totalPermissions = 3
+        )
+
         // ================= SECTION 1: ACCESSIBILITY =================
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(
-                text = "Accessibility",
-                style = MaterialTheme.typography.titleSmall.copy(
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary
-                ),
-                modifier = Modifier.padding(start = 4.dp, bottom = 4.dp)
+            DashboardSectionHeader(
+                title = "Accessibility",
+                badgeText = if (isA11yActive) "Active" else "Paused"
             )
 
-            // Master Features Kill Switch
-            val isA11yActive = isAccessibilityRunning && isMasterFeaturesEnabled
             PixelEnhancerCard(
                 title = "VV Pixel Features",
-                subtitle = if (isA11yActive) "Active • Quick pause/kill-switch" else if (!isAccessibilityRunning) "Service Disabled in Settings • Tap to enable" else "Paused • All features functionally inert",
+                subtitle = if (isA11yActive) {
+                    "Active • Quick pause/kill-switch"
+                } else if (!isAccessibilityRunning) {
+                    "Disabled in System Settings • Tap to enable"
+                } else {
+                    "Paused • All features functionally inert"
+                },
                 icon = if (isA11yActive) Icons.Default.CheckCircle else Icons.Default.Warning,
+                highlightIcon = isA11yActive,
                 rightElement = {
                     Switch(
                         checked = isA11yActive,
@@ -857,15 +549,15 @@ fun DashboardScreen(
                                 isAccessibilityRunning = VVPixelAccessibilityService.isServiceRunning || isAccessibilityServiceEnabled(context)
                             } else {
                                 if (!isAccessibilityServiceEnabled(context)) {
-                                    val intent = Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
-                                    context.startActivity(intent)
+                                    context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
                                 }
                             }
                             AccessibilityMasterTileService.requestRefresh(context)
                         },
+                        modifier = Modifier.testTag("master_accessibility_switch"),
                         colors = SwitchDefaults.colors(
-                            checkedThumbColor = MaterialTheme.colorScheme.primary,
-                            checkedTrackColor = MaterialTheme.colorScheme.primaryContainer
+                            checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+                            checkedTrackColor = MaterialTheme.colorScheme.primary
                         )
                     )
                 }
@@ -875,10 +567,13 @@ fun DashboardScreen(
             Card(
                 onClick = { showAppPickerBottomSheet = true },
                 shape = RoundedCornerShape(24.dp),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)),
                 colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceVariant
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow
                 ),
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("auto_disable_card")
             ) {
                 Column(
                     modifier = Modifier
@@ -893,7 +588,7 @@ fun DashboardScreen(
                         Box(
                             modifier = Modifier
                                 .size(44.dp)
-                                .clip(CircleShape)
+                                .clip(RoundedCornerShape(14.dp))
                                 .background(MaterialTheme.colorScheme.primaryContainer),
                             contentAlignment = Alignment.Center
                         ) {
@@ -901,7 +596,7 @@ fun DashboardScreen(
                                 imageVector = Icons.Default.Security,
                                 contentDescription = "Auto-Disable Apps",
                                 tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                modifier = Modifier.size(24.dp)
+                                modifier = Modifier.size(22.dp)
                             )
                         }
 
@@ -915,6 +610,11 @@ fun DashboardScreen(
                                 ),
                                 color = MaterialTheme.colorScheme.onSurface
                             )
+                            Text(
+                                text = "Pause service when protected apps open",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
 
                         Spacer(modifier = Modifier.width(8.dp))
@@ -925,9 +625,10 @@ fun DashboardScreen(
                                 autoDisableOnAppsEnabled = checked
                                 AccessibilityMasterState.setAutoDisableOnAppsEnabled(context, checked)
                             },
+                            modifier = Modifier.testTag("auto_disable_switch"),
                             colors = SwitchDefaults.colors(
-                                checkedThumbColor = MaterialTheme.colorScheme.primary,
-                                checkedTrackColor = MaterialTheme.colorScheme.primaryContainer
+                                checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+                                checkedTrackColor = MaterialTheme.colorScheme.primary
                             )
                         )
                     }
@@ -935,8 +636,11 @@ fun DashboardScreen(
                     FilledTonalButton(
                         onClick = { showAppPickerBottomSheet = true },
                         shape = RoundedCornerShape(16.dp),
-                        modifier = Modifier.fillMaxWidth(),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .testTag("manage_target_apps_button"),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
                         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
                         colors = ButtonDefaults.filledTonalButtonColors(
                             containerColor = MaterialTheme.colorScheme.secondaryContainer,
@@ -951,7 +655,7 @@ fun DashboardScreen(
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             text = "Manage Target apps [${autoDisablePackages.size}]",
-                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold)
+                            style = MaterialTheme.typography.labelLarge
                         )
                     }
                 }
@@ -960,223 +664,138 @@ fun DashboardScreen(
 
         // ================= SECTION 2: GESTURES =================
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(
-                text = "Gestures",
-                style = MaterialTheme.typography.titleSmall.copy(
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary
-                ),
-                modifier = Modifier.padding(start = 4.dp, bottom = 4.dp)
+            DashboardSectionHeader(
+                title = "Gestures",
+                badgeText = if (isShakeTorchEnabled) "Batched Sensor" else null
             )
 
-            // Shake to Toggle Torch Card (Now using semantic flashlight Lightbulb icon)
             PixelEnhancerCard(
-                title = "Shake to Toggle Torch",
-                subtitle = if (isShakeTorchEnabled) "Active — shake to toggle" else "Disabled — shake to toggle",
+                title = "Shake to Torch",
+                subtitle = if (isShakeTorchEnabled) "Active • Sidewise shake while awake" else "Disabled • Shake to toggle flashlight",
                 icon = Icons.Default.Lightbulb,
+                highlightIcon = isShakeTorchEnabled,
                 rightElement = {
                     Switch(
                         checked = isShakeTorchEnabled,
                         onCheckedChange = { enable ->
                             isShakeTorchEnabled = enable
                             sharedPrefs.edit().putBoolean("shake_torch_enabled", enable).apply()
-
                             if (enable) {
                                 ShakeTorchService.startService(context)
-                                isShakeTorchRunning = true
                             } else {
                                 ShakeTorchService.stopService(context)
-                                isShakeTorchRunning = false
                             }
-                        }
+                        },
+                        modifier = Modifier.testTag("shake_to_torch_switch"),
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+                            checkedTrackColor = MaterialTheme.colorScheme.primary
+                        )
                     )
                 }
             )
 
-            // Interactive Shake Force Visualizer
-            AnimatedVisibility(visible = isShakeTorchEnabled) {
-                var shakeThreshold by remember { mutableStateOf(sharedPrefs.getFloat("shake_torch_threshold", 12.0f)) }
-
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceVariant
-                    )
-                ) {
-                    Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Text(
-                            text = "Real-time Force Sensor Vector",
-                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(16.dp)
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(Color.Gray.copy(alpha = 0.2f))
-                        ) {
-                            val widthPercentage = (abs(sensorX) / 20.0f).coerceIn(0f, 1f)
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxHeight()
-                                    .fillMaxWidth(widthPercentage)
-                                    .background(if (abs(sensorX) > shakeThreshold) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary)
-                            )
-                        }
-
-                        Text(
-                            text = "Shake Threshold Intensity: ${String.format("%.1f m/s²", shakeThreshold)}",
-                            style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(top = 8.dp)
-                        )
-                        Slider(
-                            value = shakeThreshold,
-                            onValueChange = { newValue ->
-                                shakeThreshold = newValue
-                                sharedPrefs.edit().putFloat("shake_torch_threshold", newValue).apply()
-                            },
-                            valueRange = 8.0f..22.0f,
-                            steps = 14
-                        )
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Text(
-                                text = "Current Accel: ${String.format("%.2f m/s²", sensorX)}",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f)
-                            )
-                            Text(
-                                text = "Trigger Target: ${String.format("%.2f m/s²", shakeThreshold)}",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f)
-                            )
-                        }
-                    }
-                }
+            AnimatedVisibility(
+                visible = isShakeTorchEnabled,
+                enter = fadeIn() + expandVertically(),
+                exit = fadeOut() + shrinkVertically()
+            ) {
+                ShakeForceVisualizerCard(
+                    sharedPrefs = sharedPrefs,
+                    sensorXProvider = { sensorXProvider?.invoke() ?: sensorX }
+                )
             }
         }
 
-        // ================= SECTION 3: QUICK SETTINGS =================
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(
-                text = "Quick Settings Tiles",
-                style = MaterialTheme.typography.titleSmall.copy(
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary
-                ),
-                modifier = Modifier.padding(start = 4.dp, bottom = 4.dp)
-            )
-
-            // Tile Info Item 1: VV Features Tile (Accessibility Master)
-            PixelEnhancerTileInfoCard(
-                title = "VV Features tile",
-                subtitle = "Quick toggle to kill the accessibility",
-                iconPainter = androidx.compose.ui.res.painterResource(id = R.drawable.ic_a11y_tile)
-            )
-
-            // Tile Info Item 2: Ringer Mode
-            PixelEnhancerTileInfoCard(
-                title = "Ringer Mode Tile",
-                subtitle = "Tap to cycle through Sound, Vibrate, and Silent modes",
-                iconPainter = androidx.compose.ui.res.painterResource(id = R.drawable.ic_unmute)
-            )
-
-            // Tile Info Item 3: Adaptive Brightness
-            PixelEnhancerTileInfoCard(
-                title = "Adaptive Brightness Tile",
-                subtitle = "Automatically calibrate and match ambient screen luminance levels",
-                iconPainter = androidx.compose.ui.res.painterResource(id = R.drawable.ic_brightness_auto)
-            )
-
-            // Tile Info Item 4: Volume QS Tile
-            PixelEnhancerTileInfoCard(
-                title = "Volume QS Tile",
-                subtitle = "Tap to expand a custom visual slider board for media and ring levels",
-                iconPainter = androidx.compose.ui.res.painterResource(id = R.drawable.ic_volume_equalizer)
-            )
-
-            // Tile Info Item 5: Caffeinate Tile
-            PixelEnhancerTileInfoCard(
-                title = "Caffeinate Tile",
-                subtitle = "Keep screen awake and bypass automatic sleep/lock indefinitely",
-                iconPainter = androidx.compose.ui.res.painterResource(id = R.drawable.ic_coffee)
-            )
-
-            // Tile Info Item 6: 5G / LTE Network Tile
-            PixelEnhancerTileInfoCard(
-                title = "5G / LTE Network Tile",
-                subtitle = "One-tap QS toggle for active data SIM (${networkModePref.label} synced)",
-                iconPainter = androidx.compose.ui.res.painterResource(
-                    id = if (networkModePref == NetworkToggleManager.NetworkMode.FIVE_G) {
-                        R.drawable.ic_network_5g
-                    } else {
-                        R.drawable.ic_network_lte
+        // ================= SECTION 3: HOTSPOT CLIENTS =================
+        HotspotClientMonitorSection(
+            detectedInterfaces = detectedInterfaces,
+            selectedInterface = selectedInterface,
+            onSelectInterface = { iface ->
+                selectedInterface = iface
+                detectedClients = emptyList()
+                hasScannedInitially = false
+            },
+            isScanning = isScanningHotspot,
+            scanProgress = scanProgress,
+            hasScannedInitially = hasScannedInitially,
+            detectedClients = detectedClients,
+            onStartScan = {
+                val targetIface = refreshNetworkInterfaces()
+                if (targetIface == null) {
+                    Toast.makeText(
+                        context,
+                        "No active hotspot or Wi-Fi network detected. Turn on Hotspot first.",
+                        Toast.LENGTH_LONG
+                    ).show()
+                } else {
+                    scanJob?.cancel()
+                    isScanningHotspot = true
+                    scanProgress = 0f
+                    scanJob = coroutineScope.launch {
+                        try {
+                            val results = scanHotspotSubnet(
+                                context = context,
+                                targetInterface = targetIface,
+                                onProgress = { current, total ->
+                                    scanProgress = current.toFloat() / total.coerceAtLeast(1)
+                                },
+                                sharedPrefs = sharedPrefs
+                            )
+                            detectedClients = results
+                            hasScannedInitially = true
+                        } catch (_: CancellationException) {
+                            // User stopped scan
+                        } catch (e: Exception) {
+                            e.printStackTrace()
+                        } finally {
+                            isScanningHotspot = false
+                            scanJob = null
+                        }
                     }
-                )
-            )
-        }
+                }
+            },
+            onStopScan = {
+                scanJob?.cancel()
+                scanJob = null
+                isScanningHotspot = false
+            },
+            sharedPrefs = sharedPrefs,
+            onClientsUpdated = { updated ->
+                detectedClients = updated
+            }
+        )
 
         // ================= SECTION 4: WIDGETS =================
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(
-                text = "Widgets",
-                style = MaterialTheme.typography.titleSmall.copy(
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary
-                ),
-                modifier = Modifier.padding(start = 4.dp, bottom = 2.dp)
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            DashboardSectionHeader(
+                title = "Widgets",
+                badgeText = "Home Screen"
             )
 
             // Double Tap to Lock Card
             PixelEnhancerCard(
                 title = "Double-Tap to Lock",
-                subtitle = "Transparent span area to lock the phone",
+                subtitle = "Transparent tap area to lock screen",
                 icon = Icons.Default.Lock,
                 rightElement = {
-                    FilledTonalButton(
-                        onClick = {
-                            requestPinWidget(DoubleTapLockWidget::class.java, "Double-Tap to Lock")
-                        },
-                        shape = RoundedCornerShape(24.dp),
-                        colors = ButtonDefaults.filledTonalButtonColors(
-                            containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                            contentColor = MaterialTheme.colorScheme.onSecondaryContainer
-                        ),
-                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
-                    ) {
-                        Text("Add", style = MaterialTheme.typography.labelLarge)
-                    }
+                    AddWidgetButton(
+                        testTag = "add_double_tap_widget_button",
+                        onClick = { requestPinWidget(DoubleTapLockWidget::class.java, "Double-Tap to Lock") }
+                    )
                 }
             )
 
             // Lock Widget 1x1
             PixelEnhancerCard(
                 title = "Lock Widget",
-                subtitle = "",
+                subtitle = "One-tap homescreen lock button",
                 icon = Icons.Default.Lock,
                 rightElement = {
-                    FilledTonalButton(
-                        onClick = {
-                            requestPinWidget(LockWidget2x1::class.java, "Lock Device")
-                        },
-                        shape = RoundedCornerShape(24.dp),
-                        colors = ButtonDefaults.filledTonalButtonColors(
-                            containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                            contentColor = MaterialTheme.colorScheme.onSecondaryContainer
-                        ),
-                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
-                    ) {
-                        Text("Add", style = MaterialTheme.typography.labelLarge)
-                    }
+                    AddWidgetButton(
+                        testTag = "add_lock_widget_button",
+                        onClick = { requestPinWidget(LockWidget2x1::class.java, "Lock Device") }
+                    )
                 }
             )
 
@@ -1184,8 +803,9 @@ fun DashboardScreen(
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(24.dp),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)),
                 colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceVariant
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow
                 )
             ) {
                 Column(
@@ -1199,8 +819,8 @@ fun DashboardScreen(
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(40.dp)
-                                .clip(RoundedCornerShape(10.dp))
+                                .size(44.dp)
+                                .clip(RoundedCornerShape(14.dp))
                                 .background(MaterialTheme.colorScheme.secondaryContainer),
                             contentAlignment = Alignment.Center
                         ) {
@@ -1208,23 +828,22 @@ fun DashboardScreen(
                                 imageVector = Icons.Default.Notifications,
                                 contentDescription = null,
                                 tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                                modifier = Modifier.size(20.dp)
+                                modifier = Modifier.size(22.dp)
                             )
                         }
-                        Spacer(modifier = Modifier.width(12.dp))
+                        Spacer(modifier = Modifier.width(14.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = "Subtle Vibration Lock",
                                 style = MaterialTheme.typography.titleMedium.copy(
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
+                                    fontWeight = FontWeight.Bold
+                                ),
+                                color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
-                                text = "Vibrate mildly when lock triggers are fired",
-                                style = MaterialTheme.typography.bodySmall.copy(
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f)
-                                )
+                                text = "Haptic pulse when lock or switcher triggers fire",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                         Switch(
@@ -1235,16 +854,20 @@ fun DashboardScreen(
                                 if (enable) {
                                     previewLockVibration(context, lockVibrationIntensity)
                                 }
-                            }
+                            },
+                            modifier = Modifier.testTag("vibration_lock_switch"),
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+                                checkedTrackColor = MaterialTheme.colorScheme.primary
+                            )
                         )
                     }
 
-                    if (isLockVibrationEnabled) {
-                        Spacer(modifier = Modifier.height(14.dp))
+                    AnimatedVisibility(visible = isLockVibrationEnabled) {
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 4.dp)
+                                .padding(top = 14.dp, start = 4.dp, end = 4.dp)
                         ) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -1253,18 +876,24 @@ fun DashboardScreen(
                             ) {
                                 Text(
                                     text = "Vibration Intensity",
-                                    style = MaterialTheme.typography.labelMedium,
+                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
                                     color = MaterialTheme.colorScheme.primary
                                 )
-                                Text(
-                                    text = when {
-                                        lockVibrationIntensity < 0.35f -> "Mild"
-                                        lockVibrationIntensity < 0.7f -> "Medium"
-                                        else -> "Strong"
-                                    },
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
+                                Surface(
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f)
+                                ) {
+                                    Text(
+                                        text = when {
+                                            lockVibrationIntensity < 0.35f -> "Mild"
+                                            lockVibrationIntensity < 0.7f -> "Medium"
+                                            else -> "Strong"
+                                        },
+                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                    )
+                                }
                             }
                             Slider(
                                 value = lockVibrationIntensity,
@@ -1281,7 +910,9 @@ fun DashboardScreen(
                                     previewLockVibration(context, lockVibrationIntensity)
                                 },
                                 valueRange = 0.1f..1.0f,
-                                modifier = Modifier.fillMaxWidth()
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("vibration_intensity_slider")
                             )
                         }
                     }
@@ -1291,44 +922,26 @@ fun DashboardScreen(
             // Calculator Widget
             PixelEnhancerCard(
                 title = "Calculator Widget",
-                subtitle = "Long-press homescreen → Widgets",
+                subtitle = "Persistent homescreen pocket calculator",
                 iconPainter = painterResource(id = R.drawable.ic_calculator),
                 rightElement = {
-                    FilledTonalButton(
-                        onClick = {
-                            requestPinWidget(CalculatorWidget::class.java, "Pocket Calculator")
-                        },
-                        shape = RoundedCornerShape(24.dp),
-                        colors = ButtonDefaults.filledTonalButtonColors(
-                            containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                            contentColor = MaterialTheme.colorScheme.onSecondaryContainer
-                        ),
-                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
-                    ) {
-                        Text("Add", style = MaterialTheme.typography.labelLarge)
-                    }
+                    AddWidgetButton(
+                        testTag = "add_calculator_widget_button",
+                        onClick = { requestPinWidget(CalculatorWidget::class.java, "Pocket Calculator") }
+                    )
                 }
             )
 
-            // Ringer Toggle Widget (Now with semantic unmute bell icon)
+            // Ringer Mode Widget
             PixelEnhancerCard(
-                title = "Unmute/Mute/Vibrate Widget",
-                subtitle = "One-tap homescreen sound state switcher",
+                title = "Ringer Mode Widget",
+                subtitle = "One-tap Sound, Vibrate & Mute switcher",
                 iconPainter = painterResource(id = R.drawable.ic_unmute),
                 rightElement = {
-                    FilledTonalButton(
-                        onClick = {
-                            requestPinWidget(RingerToggleWidget::class.java, "Volume Switcher")
-                        },
-                        shape = RoundedCornerShape(24.dp),
-                        colors = ButtonDefaults.filledTonalButtonColors(
-                            containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                            contentColor = MaterialTheme.colorScheme.onSecondaryContainer
-                        ),
-                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
-                    ) {
-                        Text("Add", style = MaterialTheme.typography.labelLarge)
-                    }
+                    AddWidgetButton(
+                        testTag = "add_ringer_mode_widget_button",
+                        onClick = { requestPinWidget(RingerToggleWidget::class.java, "Ringer Mode Widget") }
+                    )
                 }
             )
 
@@ -1336,8 +949,9 @@ fun DashboardScreen(
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(24.dp),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)),
                 colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceVariant
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow
                 )
             ) {
                 Column(
@@ -1353,7 +967,7 @@ fun DashboardScreen(
                         Box(
                             modifier = Modifier
                                 .size(44.dp)
-                                .clip(RoundedCornerShape(12.dp))
+                                .clip(RoundedCornerShape(14.dp))
                                 .background(MaterialTheme.colorScheme.primaryContainer),
                             contentAlignment = Alignment.Center
                         ) {
@@ -1371,7 +985,7 @@ fun DashboardScreen(
                             )
                         }
 
-                        Spacer(modifier = Modifier.width(12.dp))
+                        Spacer(modifier = Modifier.width(14.dp))
 
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
@@ -1384,7 +998,7 @@ fun DashboardScreen(
                             Text(
                                 text = "Active data SIM • 1x1 live icon (${networkModePref.label})",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f)
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
 
@@ -1426,14 +1040,14 @@ fun DashboardScreen(
                                 } else {
                                     "Switch to 5G"
                                 },
-                                style = MaterialTheme.typography.labelLarge
+                                style = MaterialTheme.typography.labelLarge,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
 
                         FilledTonalButton(
-                            onClick = {
-                                NetworkToggleManager.pinHomeShortcut(context)
-                            },
+                            onClick = { NetworkToggleManager.pinHomeShortcut(context) },
                             shape = RoundedCornerShape(16.dp),
                             modifier = Modifier
                                 .heightIn(min = 48.dp)
@@ -1444,9 +1058,7 @@ fun DashboardScreen(
                         }
 
                         FilledTonalButton(
-                            onClick = {
-                                requestPinWidget(NetworkModeWidget::class.java, "1x1 5G/LTE Toggle")
-                            },
+                            onClick = { requestPinWidget(NetworkModeWidget::class.java, "1x1 5G/LTE Toggle") },
                             shape = RoundedCornerShape(16.dp),
                             modifier = Modifier
                                 .heightIn(min = 48.dp)
@@ -1459,696 +1071,168 @@ fun DashboardScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(6.dp))
 
             // ================= SUB-SECTION: MINIMALIST CLOCK PLAYGROUND =================
-            Text(
-                text = "Minimalist Clock Widgets",
-                style = MaterialTheme.typography.titleSmall.copy(
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.secondary
-                ),
-                modifier = Modifier.padding(start = 4.dp, bottom = 4.dp)
+            ClockPlaygroundCard(
+                onPinClock = { clazz, name -> requestPinWidget(clazz, name) }
+            )
+        }
+
+        // ================= SECTION 5: QUICK SETTINGS TILES (ABOVE CORE PERMISSIONS) =================
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            DashboardSectionHeader(
+                title = "Quick Settings Tiles",
+                badgeText = "6 Tiles"
             )
 
-            var forceDarkPreview by remember { mutableStateOf(true) }
-            val dynamicAlarmText = remember { mutableStateOf("Sleep Well") }
-            LaunchedEffect(Unit) {
-                dynamicAlarmText.value = AlarmFetcher.getEarliestAlarm(context, "Sleep Well")
-            }
-
-            Card(
+            // 2-Column Material You Expressive QS Tile Grid
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f), RoundedCornerShape(24.dp)),
-                shape = RoundedCornerShape(24.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
-                )
+                    .height(androidx.compose.foundation.layout.IntrinsicSize.Max),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
-                ) {
-                    // Header / Theme toggle bar
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column {
-                            Text(
-                                text = "Doodle Widget Playground",
-                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Text(
-                                text = "Adaptive dynamic design",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                QuickSettingsTileCard(
+                    title = "VV Features tile",
+                    subtitle = "Quick toggle to kill the accessibility",
+                    iconPainter = painterResource(id = R.drawable.ic_a11y_tile),
+                    isHighlighted = isA11yActive,
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                )
+                QuickSettingsTileCard(
+                    title = "Ringer Mode Tile",
+                    subtitle = "Cycle Sound, Vibrate & Silent",
+                    iconPainter = painterResource(id = R.drawable.ic_unmute),
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                )
+            }
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(androidx.compose.foundation.layout.IntrinsicSize.Max),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                QuickSettingsTileCard(
+                    title = "Adaptive Brightness",
+                    subtitle = "Toggle auto screen brightness",
+                    iconPainter = painterResource(id = R.drawable.ic_brightness_auto),
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                )
+                QuickSettingsTileCard(
+                    title = "Volume QS Tile",
+                    subtitle = "Quick media & ring volume slider",
+                    iconPainter = painterResource(id = R.drawable.ic_volume_equalizer),
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                )
+            }
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(androidx.compose.foundation.layout.IntrinsicSize.Max),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                QuickSettingsTileCard(
+                    title = "Caffeinate Tile",
+                    subtitle = "Keep screen awake",
+                    iconPainter = painterResource(id = R.drawable.ic_coffee),
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                )
+                QuickSettingsTileCard(
+                    title = "5G / LTE Tile",
+                    subtitle = "Switch active SIM (${networkModePref.label})",
+                    iconPainter = painterResource(
+                        id = if (networkModePref == NetworkToggleManager.NetworkMode.FIVE_G) {
+                            R.drawable.ic_network_5g
+                        } else {
+                            R.drawable.ic_network_lte
                         }
-
-                        // Light/Dark Toggle pill
-                        Button(
-                            onClick = { forceDarkPreview = !forceDarkPreview },
-                            shape = RoundedCornerShape(20.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = if (forceDarkPreview) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondaryContainer,
-                                contentColor = if (forceDarkPreview) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSecondaryContainer
-                            ),
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-                            modifier = Modifier.height(34.dp)
-                        ) {
-                            Icon(
-                                imageVector = if (forceDarkPreview) Icons.Default.Check /* Dark indicator */ else Icons.Default.Favorite /* Light Indicator */,
-                                contentDescription = "Toggle Preview Theme",
-                                modifier = Modifier.size(14.dp)
-                            )
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text(
-                                text = if (forceDarkPreview) "Dark View" else "Light View",
-                                style = MaterialTheme.typography.labelSmall
-                            )
-                        }
-                    }
-
-                    Divider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-
-                    // 1. Cozy Face Clock Column
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = "1. Cozy Sleepy Face",
-                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            FilledTonalButton(
-                                onClick = {
-                                    requestPinWidget(DoodleFaceClockWidget::class.java, "Cozy Face Clock")
-                                },
-                                shape = RoundedCornerShape(16.dp),
-                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 2.dp),
-                                modifier = Modifier.height(28.dp)
-                            ) {
-                                Text("Add", style = MaterialTheme.typography.labelSmall)
-                            }
-                        }
-                        CozyFacePreview(alarmTime = dynamicAlarmText.value, forceDark = forceDarkPreview)
-                    }
-
-                    Spacer(modifier = Modifier.height(4.dp))
-
-                    // 2. Blob Monster Clock Column
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = "2. Cute Blob Peek-a-boo",
-                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            FilledTonalButton(
-                                onClick = {
-                                    requestPinWidget(BlobMonsterClockWidget::class.java, "Blob Monster Clock")
-                                },
-                                shape = RoundedCornerShape(16.dp),
-                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 2.dp),
-                                modifier = Modifier.height(28.dp)
-                            ) {
-                                Text("Add", style = MaterialTheme.typography.labelSmall)
-                            }
-                        }
-                        BlobMonsterPreview(alarmTime = dynamicAlarmText.value, forceDark = forceDarkPreview)
-                    }
-
-                    Spacer(modifier = Modifier.height(4.dp))
-
-                    // 3. Nothing LED Dot Grid Column
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = "3. Nothing LED Dot Grid",
-                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            FilledTonalButton(
-                                onClick = {
-                                    requestPinWidget(NothingPixelClockWidget::class.java, "Nothing LED Clock")
-                                },
-                                shape = RoundedCornerShape(16.dp),
-                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 2.dp),
-                                modifier = Modifier.height(28.dp)
-                            ) {
-                                Text("Add", style = MaterialTheme.typography.labelSmall)
-                            }
-                        }
-                        NothingPixelPreview(alarmTime = dynamicAlarmText.value, forceDark = forceDarkPreview)
-                    }
-
-                    Spacer(modifier = Modifier.height(4.dp))
-
-                    // 4. iOS Liquid Glass Clock Column
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = "4. iOS Liquid Glass",
-                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            FilledTonalButton(
-                                onClick = {
-                                    requestPinWidget(LiquidGlassClockWidget::class.java, "iOS Liquid Glass Clock")
-                                },
-                                shape = RoundedCornerShape(16.dp),
-                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 2.dp),
-                                modifier = Modifier.height(28.dp)
-                            ) {
-                                Text("Add", style = MaterialTheme.typography.labelSmall)
-                            }
-                        }
-                        LiquidGlassPreview(alarmTime = dynamicAlarmText.value, forceDark = forceDarkPreview)
-                    }
-                }
+                    ),
+                    isHighlighted = true,
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                )
             }
         }
 
-        // ================= SECTION 5: HOTSPOT CONNECTED DEVICES SCANNER =================
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(
-                text = "Hotspot Clients",
-                style = MaterialTheme.typography.titleSmall.copy(
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary
-                ),
-                modifier = Modifier.padding(start = 4.dp, bottom = 4.dp)
-            )
+        // ================= SECTION 6: CORE SETUP PERMISSIONS =================
+        var showPermissionsCenter by remember { mutableStateOf(false) }
 
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(24.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceVariant
-                )
-            ) {
-                Column(
+        Card(
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("core_permissions_card"),
+            shape = RoundedCornerShape(24.dp),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)),
+            colors = CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+            )
+        ) {
+            Column(modifier = Modifier.padding(16.dp)) {
+                Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(16.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .clickable { showPermissionsCenter = !showPermissionsCenter }
+                        .padding(vertical = 2.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    // Header Row with Router/Tethering representation
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.weight(1f)
                     ) {
                         Box(
                             modifier = Modifier
                                 .size(40.dp)
-                                .clip(RoundedCornerShape(10.dp))
+                                .clip(RoundedCornerShape(12.dp))
                                 .background(MaterialTheme.colorScheme.primaryContainer),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
-                                imageVector = Icons.Default.Share,
-                                contentDescription = null,
+                                imageVector = Icons.Default.Settings,
+                                contentDescription = "Core Setup Permissions",
                                 tint = MaterialTheme.colorScheme.onPrimaryContainer,
                                 modifier = Modifier.size(20.dp)
                             )
                         }
                         Spacer(modifier = Modifier.width(12.dp))
-                        Column(modifier = Modifier.weight(1f)) {
+                        Column {
                             Text(
-                                text = "Hotspot Client Monitor",
-                                style = MaterialTheme.typography.titleMedium.copy(
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
+                                text = "Core Setup Permissions",
+                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
-                                text = "See who is connected to your portable Pixel hotspot",
-                                style = MaterialTheme.typography.bodySmall.copy(
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f)
-                                )
-                            )
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(16.dp))
-
-                    // Subnet selector chip list
-                    if (detectedSubnets.size > 1) {
-                        Text(
-                            text = "Choose subnet interface to scan:",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(bottom = 8.dp)
-                        )
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            detectedSubnets.forEach { prefix ->
-                                val isSelected = selectedSubnetPrefix == prefix
-                                Box(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(20.dp))
-                                        .background(
-                                            if (isSelected) MaterialTheme.colorScheme.primaryContainer 
-                                            else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
-                                        )
-                                        .border(
-                                            width = 1.dp,
-                                            color = if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent,
-                                            shape = RoundedCornerShape(20.dp)
-                                        )
-                                        .clickable {
-                                            if (!isScanningHotspot) {
-                                                selectedSubnetPrefix = prefix
-                                            }
-                                        }
-                                        .padding(horizontal = 14.dp, vertical = 6.dp),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(
-                                        text = "${prefix}x",
-                                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                                        color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer 
-                                                else MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                            }
-                        }
-                        Spacer(modifier = Modifier.height(14.dp))
-                    } else {
-                        // Single subnet info label
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.25f), RoundedCornerShape(12.dp))
-                                .border(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.15f), RoundedCornerShape(12.dp))
-                                .padding(horizontal = 12.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Info,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = "Active adapter subnet range: ${selectedSubnetPrefix}x",
+                                text = "$grantedPermissionsCount of 3 system permissions ready",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
-                        Spacer(modifier = Modifier.height(14.dp))
                     }
-
-                    // Progress indicators if scanning
-                    if (isScanningHotspot) {
-                        Column(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = "Scanning network clients...",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.primary,
-                                    fontWeight = FontWeight.Bold
-                                )
-                                Text(
-                                    text = "${String.format("%.0f%%", scanProgress * 100)}",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.primary,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
-                            LinearProgressIndicator(
-                                progress = { scanProgress },
-                                modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)),
-                                color = MaterialTheme.colorScheme.primary,
-                                trackColor = MaterialTheme.colorScheme.surfaceVariant
-                            )
-                        }
-                        Spacer(modifier = Modifier.height(16.dp))
-                    }
-
-                    // Scan actions
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    IconButton(
+                        onClick = { showPermissionsCenter = !showPermissionsCenter },
+                        modifier = Modifier
+                            .size(48.dp)
+                            .testTag("expand_permissions_button")
                     ) {
-                        Button(
-                            onClick = {
-                                if (isScanningHotspot) {
-                                    isScanningHotspot = false
-                                } else {
-                                    isScanningHotspot = true
-                                    scanProgress = 0f
-                                    coroutineScope.launch {
-                                        try {
-                                            val results = scanHotspotSubnet(
-                                                context,
-                                                selectedSubnetPrefix,
-                                                onProgress = { current, total ->
-                                                    scanProgress = current.toFloat() / total
-                                                },
-                                                sharedPrefs
-                                            )
-                                            if (isScanningHotspot) {
-                                                detectedClients = results
-                                                hasScannedInitially = true
-                                            }
-                                        } catch (e: Exception) {
-                                            e.printStackTrace()
-                                        } finally {
-                                            isScanningHotspot = false
-                                        }
-                                    }
-                                }
-                            },
-                            modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(24.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = if (isScanningHotspot) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
-                                contentColor = if (isScanningHotspot) MaterialTheme.colorScheme.onError else MaterialTheme.colorScheme.onPrimary
-                            )
-                        ) {
-                            Icon(
-                                imageVector = if (isScanningHotspot) Icons.Default.Close else Icons.Default.Refresh,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                if (isScanningHotspot) "Stop Scan" else "Scan Connections",
-                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
-                            )
-                        }
-                    }
-
-                    // Scan Results area
-                    if (hasScannedInitially || detectedClients.isNotEmpty()) {
-                        Spacer(modifier = Modifier.height(16.dp))
-                        Divider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-                        Spacer(modifier = Modifier.height(12.dp))
-
-                        Text(
-                            text = "Detected Hosts (${detectedClients.size})",
-                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.padding(bottom = 8.dp)
-                        )
-
-                        if (detectedClients.isEmpty()) {
-                            // Empty States
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(vertical = 16.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.WifiOff,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
-                                    modifier = Modifier.size(36.dp)
-                                )
-                                Text(
-                                    text = "No active clients found on this range",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    textAlign = TextAlign.Center
-                                )
-                                Text(
-                                    text = "Double check that your device's hotspot is toggled on, and a guest device is connected, then try scanning again.",
-                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-                                    textAlign = TextAlign.Center,
-                                    modifier = Modifier.padding(horizontal = 16.dp)
-                                )
-                            }
-                        } else {
-                            // Active list of clients
-                            Column(
-                                verticalArrangement = Arrangement.spacedBy(8.dp),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                detectedClients.forEach { client ->
-                                    val ipLastOctet = client.ip.substringAfterLast(".").toIntOrNull() ?: 0
-                                    val avatarColors = listOf(
-                                        Color(0xFFE57373), Color(0xFFF06292), Color(0xFFBA68C8),
-                                        Color(0xFF9575CD), Color(0xFF7986CB), Color(0xFF64B5F6),
-                                        Color(0xFF4FC3F7), Color(0xFF4DD0E1), Color(0xFF4DB6AC),
-                                        Color(0xFF81C784), Color(0xFFAED581), Color(0xFFFFB74D)
-                                    )
-                                    val avatarBgColor = avatarColors[ipLastOctet % avatarColors.size]
-
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.45f), RoundedCornerShape(20.dp))
-                                            .border(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f), RoundedCornerShape(20.dp))
-                                            .padding(14.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        // Left: IP Last Octet Avatar with a dynamic status pulse indicator
-                                        Box(
-                                            modifier = Modifier.size(44.dp)
-                                        ) {
-                                            Box(
-                                                modifier = Modifier
-                                                    .fillMaxSize()
-                                                    .clip(RoundedCornerShape(12.dp))
-                                                    .background(avatarBgColor),
-                                                contentAlignment = Alignment.Center
-                                            ) {
-                                                Text(
-                                                    text = client.nickname?.take(1)?.uppercase() ?: (client.hostname?.take(1)?.uppercase() ?: ipLastOctet.toString()),
-                                                    color = Color.White,
-                                                    fontWeight = FontWeight.ExtraBold,
-                                                    style = MaterialTheme.typography.bodyLarge
-                                                )
-                                            }
-                                            
-                                            // Status pulsing green dot on bottom-right corner of avatar to show active connection
-                                            Box(
-                                                modifier = Modifier
-                                                    .size(12.dp)
-                                                    .align(Alignment.BottomEnd)
-                                                    .clip(RoundedCornerShape(6.dp))
-                                                    .background(Color(0xFF4CAF50))
-                                                    .border(2.dp, MaterialTheme.colorScheme.surface, RoundedCornerShape(6.dp))
-                                            )
-                                        }
-
-                                        Spacer(modifier = Modifier.width(14.dp))
-
-                                        // Center: IP, resolved details, and copy handler
-                                        val clipboardManager = androidx.compose.ui.platform.LocalClipboardManager.current
-                                        Column(
-                                            modifier = Modifier
-                                                .weight(1f)
-                                                .clickable {
-                                                    try {
-                                                        clipboardManager.setText(androidx.compose.ui.text.buildAnnotatedString { append(client.ip) })
-                                                        Toast.makeText(context, "Copied IP: ${client.ip}", Toast.LENGTH_SHORT).show()
-                                                    } catch (e: Exception) {}
-                                                }
-                                        ) {
-                                            Row(
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                            ) {
-                                                Text(
-                                                    text = client.nickname ?: client.hostname ?: "Guest Client",
-                                                    style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold),
-                                                    color = MaterialTheme.colorScheme.onSurface
-                                                )
-                                                // Optional manufacturer indicator
-                                                val mfg = client.manufacturer ?: "Generic"
-                                                if (mfg != "Generic Client" && mfg != "Generic") {
-                                                    Box(
-                                                        modifier = Modifier
-                                                            .background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(6.dp))
-                                                            .padding(horizontal = 6.dp, vertical = 2.dp)
-                                                    ) {
-                                                        Text(
-                                                            text = mfg,
-                                                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                                                            color = MaterialTheme.colorScheme.onPrimaryContainer
-                                                        )
-                                                    }
-                                                }
-                                            }
-                                            
-                                            Spacer(modifier = Modifier.height(2.dp))
-                                            
-                                            Text(
-                                                text = "IP: ${client.ip} (Tap to copy)" + if (client.hostname != null && client.nickname != null) " • ${client.hostname}" else "",
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
-                                            
-                                            if (!client.mac.isNullOrEmpty()) {
-                                                Text(
-                                                    text = "MAC: ${client.mac.uppercase()}",
-                                                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace, letterSpacing = 0.5.sp),
-                                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f)
-                                                )
-                                            }
-                                        }
-
-                                        // Latency visualizer & Nickname Edit button
-                                        Column(
-                                            horizontalAlignment = Alignment.End,
-                                            verticalArrangement = Arrangement.spacedBy(4.dp)
-                                        ) {
-                                            if (client.pingMs != null) {
-                                                Box(
-                                                    modifier = Modifier
-                                                        .background(MaterialTheme.colorScheme.secondaryContainer, RoundedCornerShape(6.dp))
-                                                        .padding(horizontal = 6.dp, vertical = 2.dp)
-                                                ) {
-                                                    Text(
-                                                        text = "⚡ ${client.pingMs} ms",
-                                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                                        color = MaterialTheme.colorScheme.onSecondaryContainer
-                                                    )
-                                                }
-                                            }
-                                            
-                                            IconButton(
-                                                onClick = {
-                                                    editingClientForNickname = client
-                                                    pendingNicknameInput = client.nickname ?: ""
-                                                },
-                                                modifier = Modifier.size(32.dp)
-                                            ) {
-                                                Icon(
-                                                    imageVector = Icons.Default.Edit,
-                                                    contentDescription = "Edit Nickname",
-                                                    tint = MaterialTheme.colorScheme.primary,
-                                                    modifier = Modifier.size(16.dp)
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        // Dialog for editing device nicknames
-        editingClientForNickname?.let { client ->
-            AlertDialog(
-                onDismissRequest = { editingClientForNickname = null },
-                title = { Text("Set Device Nickname") },
-                text = {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(
-                            text = "Assign a friendly name for ${client.ip} to recognize it on future scans.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        OutlinedTextField(
-                            value = pendingNicknameInput,
-                            onValueChange = { pendingNicknameInput = it },
-                            label = { Text("Device Nickname") },
-                            placeholder = { Text("e.g. My Laptop, Dad's Phone") },
-                            singleLine = true,
-                            shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier.fillMaxWidth().padding(top = 4.dp)
-                        )
-                    }
-                },
-                confirmButton = {
-                    Button(
-                        onClick = {
-                            val ip = client.ip
-                            sharedPrefs.edit().putString("device_nickname_$ip", pendingNicknameInput.trim()).apply()
-                            
-                            // Instantly update current view's list
-                            detectedClients = detectedClients.map {
-                                if (it.ip == ip) {
-                                    it.copy(nickname = pendingNicknameInput.trim().takeIf { s -> s.isNotEmpty() })
-                                } else {
-                                    it
-                                }
-                            }
-                            editingClientForNickname = null
-                        }
-                    ) {
-                        Text("Save")
-                    }
-                },
-                dismissButton = {
-                    TextButton(onClick = { editingClientForNickname = null }) {
-                        Text("Cancel")
-                    }
-                },
-                shape = RoundedCornerShape(24.dp)
-            )
-        }
-
-        // ================= SECTION 5: PERMISSIONS COLLAPSIBLE CARD =================
-        var showPermissionsCenter by remember { mutableStateOf(false) }
-        
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(20.dp),
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
-            )
-        ) {
-            Column(modifier = Modifier.padding(16.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.Default.Settings,
-                            contentDescription = "Config Icon",
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(20.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = "Core Setup Permissions",
-                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
-                        )
-                    }
-                    IconButton(onClick = { showPermissionsCenter = !showPermissionsCenter }) {
                         Icon(
                             imageVector = if (showPermissionsCenter) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
-                            contentDescription = "Expand Permissions"
+                            contentDescription = "Expand Permissions",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }
@@ -2156,23 +1240,22 @@ fun DashboardScreen(
                 AnimatedVisibility(visible = showPermissionsCenter) {
                     Column(
                         modifier = Modifier.padding(top = 12.dp),
-                        verticalArrangement = Arrangement.spacedBy(16.dp)
+                        verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
-                        Divider()
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
 
                         PermissionItem(
                             title = "Accessibility Service",
-                            description = "Required for launcher double-tap to lock screen and gesture actions.",
+                            description = "Enables lock widgets, double-tap lock, auto-pause, and 5G/LTE switching.",
                             isGranted = isAccessibilityRunning,
                             onRequestGrant = {
-                                val intent = Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
-                                context.startActivity(intent)
+                                context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
                             }
                         )
 
                         PermissionItem(
                             title = "System Settings Writer",
-                            description = "Required to adjust screen brightness and display preferences.",
+                            description = "Required for Adaptive Brightness and Caffeinate screen timeout.",
                             isGranted = hasWriteSettings,
                             onRequestGrant = {
                                 val intent = Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS).apply {
@@ -2184,12 +1267,11 @@ fun DashboardScreen(
 
                         PermissionItem(
                             title = "Mute Mode (DND) Access",
-                            description = "Required to switch the system into total mute (silent) mode.",
+                            description = "Required to switch the device into silent mute mode.",
                             isGranted = hasDndPermission,
                             onRequestGrant = {
                                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                                    val intent = Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)
-                                    context.startActivity(intent)
+                                    context.startActivity(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS))
                                 } else {
                                     Toast.makeText(context, "Mute mode is fully supported.", Toast.LENGTH_SHORT).show()
                                 }
@@ -2200,24 +1282,20 @@ fun DashboardScreen(
             }
         }
 
-
-
-        Spacer(modifier = Modifier.height(16.dp))
-
         // Author subtle watermark
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(end = 4.dp, bottom = 8.dp),
+                .padding(end = 6.dp, top = 4.dp, bottom = 12.dp),
             contentAlignment = Alignment.CenterEnd
         ) {
             Text(
                 text = " - V_Vighnesh😉",
-                style = MaterialTheme.typography.bodyMedium.copy(
+                style = MaterialTheme.typography.bodySmall.copy(
                     fontWeight = FontWeight.Medium,
                     fontFamily = FontFamily.Monospace
                 ),
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
             )
         }
 
@@ -2231,7 +1309,361 @@ fun DashboardScreen(
                 }
             )
         }
+    }
+}
 
+@Composable
+private fun HeroStatusBanner(
+    isAccessibilityActive: Boolean,
+    isShakeEnabled: Boolean,
+    networkLabel: String,
+    grantedPermissions: Int,
+    totalPermissions: Int
+) {
+    val gradient = Brush.linearGradient(
+        colors = listOf(
+            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.85f),
+            MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.65f)
+        )
+    )
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(26.dp))
+            .background(gradient)
+            .border(
+                width = 1.dp,
+                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.18f),
+                shape = RoundedCornerShape(26.dp)
+            )
+            .padding(horizontal = 16.dp, vertical = 14.dp)
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "System Pulse",
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                )
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.65f)
+                ) {
+                    Text(
+                        text = "$grantedPermissions/$totalPermissions Setup",
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                StatusPill(
+                    label = "Assist",
+                    value = if (isAccessibilityActive) "On" else "Off",
+                    isActive = isAccessibilityActive,
+                    modifier = Modifier.weight(1f)
+                )
+                StatusPill(
+                    label = "Torch",
+                    value = if (isShakeEnabled) "Ready" else "Off",
+                    isActive = isShakeEnabled,
+                    modifier = Modifier.weight(1f)
+                )
+                StatusPill(
+                    label = "Radio",
+                    value = networkLabel,
+                    isActive = true,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun StatusPill(
+    label: String,
+    value: String,
+    isActive: Boolean,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(16.dp),
+        color = if (isActive) {
+            MaterialTheme.colorScheme.surface.copy(alpha = 0.88f)
+        } else {
+            MaterialTheme.colorScheme.surface.copy(alpha = 0.45f)
+        }
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(7.dp)
+                        .clip(CircleShape)
+                        .background(
+                            if (isActive) MaterialTheme.colorScheme.primary
+                            else MaterialTheme.colorScheme.outline
+                        )
+                )
+                Text(
+                    text = value,
+                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ShakeForceVisualizerCard(
+    sharedPrefs: SharedPreferences,
+    sensorXProvider: () -> Float
+) {
+    var shakeThreshold by remember { mutableFloatStateOf(sharedPrefs.getFloat("shake_torch_threshold", 12.0f)) }
+    val currentX = sensorXProvider()
+
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(22.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainer
+        )
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text(
+                text = "Live Lateral Force Vector",
+                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(14.dp)
+                    .clip(RoundedCornerShape(7.dp))
+                    .background(MaterialTheme.colorScheme.surfaceVariant)
+            ) {
+                val widthPercentage = (abs(currentX) / 20.0f).coerceIn(0f, 1f)
+                Box(
+                    modifier = Modifier
+                        .fillMaxHeight()
+                        .fillMaxWidth(widthPercentage)
+                        .clip(RoundedCornerShape(7.dp))
+                        .background(
+                            if (abs(currentX) > shakeThreshold) MaterialTheme.colorScheme.primary
+                            else MaterialTheme.colorScheme.secondary
+                        )
+                )
+            }
+
+            Text(
+                text = "Sensitivity Threshold: ${String.format("%.1f m/s²", shakeThreshold)}",
+                style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 4.dp)
+            )
+            Slider(
+                value = shakeThreshold,
+                onValueChange = { newValue ->
+                    shakeThreshold = newValue
+                    sharedPrefs.edit().putFloat("shake_torch_threshold", newValue).apply()
+                },
+                valueRange = 8.0f..22.0f,
+                steps = 14
+            )
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = "Current: ${String.format("%.2f m/s²", currentX)}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text(
+                    text = "Trigger: ${String.format("%.1f m/s²", shakeThreshold)}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ClockPlaygroundCard(
+    onPinClock: (Class<*>, String) -> Unit
+) {
+    val context = LocalContext.current
+    var forceDarkPreview by remember { mutableStateOf(true) }
+    val dynamicAlarmText = remember { mutableStateOf("Sleep Well") }
+    val minuteTimestamp = rememberMinuteTimestamp()
+
+    LaunchedEffect(Unit) {
+        dynamicAlarmText.value = AlarmFetcher.getEarliestAlarm(context, "Sleep Well")
+    }
+
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(24.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+        )
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Minimalist Clock Widgets",
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = "Adaptive doodle & glass home clocks",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+
+                FilledTonalButton(
+                    onClick = { forceDarkPreview = !forceDarkPreview },
+                    shape = RoundedCornerShape(20.dp),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                    modifier = Modifier.heightIn(min = 38.dp)
+                ) {
+                    Icon(
+                        imageVector = if (forceDarkPreview) Icons.Default.DarkMode else Icons.Default.LightMode,
+                        contentDescription = "Toggle Preview Theme",
+                        modifier = Modifier.size(15.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = if (forceDarkPreview) "Dark" else "Light",
+                        style = MaterialTheme.typography.labelMedium
+                    )
+                }
+            }
+
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
+
+            ClockPreviewItemRow(
+                title = "1. Cozy Sleepy Face",
+                onAdd = { onPinClock(DoodleFaceClockWidget::class.java, "Cozy Face Clock") }
+            ) {
+                CozyFacePreview(alarmTime = dynamicAlarmText.value, forceDark = forceDarkPreview, timestampMs = minuteTimestamp)
+            }
+
+            ClockPreviewItemRow(
+                title = "2. Cute Blob Peek-a-boo",
+                onAdd = { onPinClock(BlobMonsterClockWidget::class.java, "Blob Monster Clock") }
+            ) {
+                BlobMonsterPreview(alarmTime = dynamicAlarmText.value, forceDark = forceDarkPreview, timestampMs = minuteTimestamp)
+            }
+
+            ClockPreviewItemRow(
+                title = "3. Nothing LED Dot Grid",
+                onAdd = { onPinClock(NothingPixelClockWidget::class.java, "Nothing LED Clock") }
+            ) {
+                NothingPixelPreview(alarmTime = dynamicAlarmText.value, forceDark = forceDarkPreview, timestampMs = minuteTimestamp)
+            }
+
+            ClockPreviewItemRow(
+                title = "4. iOS Liquid Glass",
+                onAdd = { onPinClock(LiquidGlassClockWidget::class.java, "iOS Liquid Glass Clock") }
+            ) {
+                LiquidGlassPreview(alarmTime = dynamicAlarmText.value, forceDark = forceDarkPreview, timestampMs = minuteTimestamp)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ClockPreviewItemRow(
+    title: String,
+    onAdd: () -> Unit,
+    previewContent: @Composable () -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            FilledTonalButton(
+                onClick = onAdd,
+                shape = RoundedCornerShape(16.dp),
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 4.dp),
+                modifier = Modifier.heightIn(min = 34.dp)
+            ) {
+                Text("Add", style = MaterialTheme.typography.labelMedium)
+            }
+        }
+        previewContent()
+    }
+}
+
+@Composable
+private fun AddWidgetButton(
+    testTag: String,
+    onClick: () -> Unit
+) {
+    FilledTonalButton(
+        onClick = onClick,
+        shape = RoundedCornerShape(18.dp),
+        colors = ButtonDefaults.filledTonalButtonColors(
+            containerColor = MaterialTheme.colorScheme.secondaryContainer,
+            contentColor = MaterialTheme.colorScheme.onSecondaryContainer
+        ),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+        modifier = Modifier
+            .heightIn(min = 40.dp)
+            .testTag(testTag)
+    ) {
+        Text("Add", style = MaterialTheme.typography.labelLarge)
     }
 }
 
@@ -2240,75 +1672,158 @@ fun PixelEnhancerCard(
     title: String,
     subtitle: String,
     icon: ImageVector? = null,
-    iconPainter: androidx.compose.ui.graphics.painter.Painter? = null,
+    iconPainter: Painter? = null,
+    highlightIcon: Boolean = false,
     rightElement: @Composable () -> Unit
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(24.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
         )
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
+                .padding(horizontal = 16.dp, vertical = 13.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            // Left: Squircle Icon
             Box(
                 modifier = Modifier
-                    .size(48.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(MaterialTheme.colorScheme.primaryContainer),
+                    .size(44.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(
+                        if (highlightIcon) MaterialTheme.colorScheme.primary
+                        else MaterialTheme.colorScheme.primaryContainer
+                    ),
                 contentAlignment = Alignment.Center
             ) {
+                val tintColor = if (highlightIcon) {
+                    MaterialTheme.colorScheme.onPrimary
+                } else {
+                    MaterialTheme.colorScheme.onPrimaryContainer
+                }
                 if (iconPainter != null) {
                     Icon(
                         painter = iconPainter,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                        modifier = Modifier.size(24.dp)
+                        tint = tintColor,
+                        modifier = Modifier.size(22.dp)
                     )
                 } else if (icon != null) {
                     Icon(
                         imageVector = icon,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                        modifier = Modifier.size(24.dp)
+                        tint = tintColor,
+                        modifier = Modifier.size(22.dp)
                     )
                 }
             }
-            
-            Spacer(modifier = Modifier.width(16.dp))
-            
-            // Middle: Text Area
-            Column(
-                modifier = Modifier.weight(1f)
-            ) {
+
+            Spacer(modifier = Modifier.width(14.dp))
+
+            Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = title,
                     style = MaterialTheme.typography.titleMedium.copy(
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
+                        fontWeight = FontWeight.Bold
+                    ),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
                 if (subtitle.isNotBlank()) {
                     Text(
                         text = subtitle,
-                        style = MaterialTheme.typography.bodySmall.copy(
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }
-            
+
             Spacer(modifier = Modifier.width(12.dp))
-            
-            // Right: Element
+
             rightElement()
+        }
+    }
+}
+
+@Composable
+private fun QuickSettingsTileCard(
+    title: String,
+    subtitle: String,
+    iconPainter: Painter,
+    modifier: Modifier = Modifier,
+    isHighlighted: Boolean = false
+) {
+    Card(
+        modifier = modifier.heightIn(min = 112.dp),
+        shape = RoundedCornerShape(22.dp),
+        border = BorderStroke(
+            width = 1.dp,
+            color = if (isHighlighted) {
+                MaterialTheme.colorScheme.primary.copy(alpha = 0.28f)
+            } else {
+                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
+            }
+        ),
+        colors = CardDefaults.cardColors(
+            containerColor = if (isHighlighted) {
+                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.42f)
+            } else {
+                MaterialTheme.colorScheme.surfaceContainerLow
+            }
+        )
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(
+                        if (isHighlighted) MaterialTheme.colorScheme.primary
+                        else MaterialTheme.colorScheme.secondaryContainer
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    painter = iconPainter,
+                    contentDescription = title,
+                    tint = if (isHighlighted) {
+                        MaterialTheme.colorScheme.onPrimary
+                    } else {
+                        MaterialTheme.colorScheme.onSecondaryContainer
+                    },
+                    modifier = Modifier.size(19.dp)
+                )
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
         }
     }
 }
@@ -2331,7 +1846,7 @@ fun PermissionItem(
                 Icon(
                     imageVector = if (isGranted) Icons.Default.Check else Icons.Default.Warning,
                     contentDescription = if (isGranted) "Granted" else "Required",
-                    tint = if (isGranted) Color(0xFF388E3C) else MaterialTheme.colorScheme.error,
+                    tint = if (isGranted) Color(0xFF2E7D32) else MaterialTheme.colorScheme.error,
                     modifier = Modifier.size(18.dp)
                 )
                 Spacer(modifier = Modifier.width(6.dp))
@@ -2344,833 +1859,23 @@ fun PermissionItem(
             Text(
                 text = description,
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 2.dp)
             )
         }
-        
+
+        Spacer(modifier = Modifier.width(10.dp))
+
         Button(
             onClick = onRequestGrant,
             colors = ButtonDefaults.buttonColors(
-                containerColor = if (isGranted) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.primary,
+                containerColor = if (isGranted) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.primary,
                 contentColor = if (isGranted) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onPrimary
             ),
-            shape = RoundedCornerShape(12.dp)
+            shape = RoundedCornerShape(14.dp),
+            modifier = Modifier.heightIn(min = 40.dp)
         ) {
-            Text(if (isGranted) "Granted" else actionLabel, style = MaterialTheme.typography.labelSmall)
+            Text(if (isGranted) "Granted" else actionLabel, style = MaterialTheme.typography.labelMedium)
         }
     }
 }
-
-@Composable
-fun PixelEnhancerTileInfoCard(
-    title: String,
-    subtitle: String,
-    iconPainter: androidx.compose.ui.graphics.painter.Painter
-) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
-        )
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            // Left: Squircle Icon container with secondaryContainer tint (matches systems theme alignment)
-            Box(
-                modifier = Modifier
-                    .size(48.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(MaterialTheme.colorScheme.secondaryContainer),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    painter = iconPainter,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                    modifier = Modifier.size(24.dp)
-                )
-            }
-            
-            Spacer(modifier = Modifier.width(16.dp))
-            
-            // Middle: Text details
-            Column(
-                modifier = Modifier.weight(1f)
-            ) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleMedium.copy(
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                )
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.bodySmall.copy(
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f)
-                    )
-                )
-            }
-        }
-    }
-}
-
-// ================= CLOCK PLAYGROUND COMPOSABLES =================
-
-@Composable
-fun rememberTimeFormatted(pattern: String): String {
-    var timeFormatted by remember { mutableStateOf("") }
-    LaunchedEffect(pattern) {
-        while (true) {
-            timeFormatted = SimpleDateFormat(pattern, Locale.getDefault()).format(Date())
-            kotlinx.coroutines.delay(1000L)
-        }
-    }
-    return if (timeFormatted.isEmpty()) SimpleDateFormat(pattern, Locale.getDefault()).format(Date()) else timeFormatted
-}
-
-@Composable
-fun CozyFacePreview(alarmTime: String, forceDark: Boolean) {
-    val context = LocalContext.current
-    val infiniteTransition = rememberInfiniteTransition(label = "FloatFace")
-    val floatAnim by infiniteTransition.animateFloat(
-        initialValue = -3f,
-        targetValue = 3f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(2500, easing = LinearOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "FloatAnim"
-    )
-
-    val timeText = rememberTimeFormatted("h:mm")
-    val dateText = rememberTimeFormatted("EEEE\nd MMM")
-
-    val bgGradient = if (forceDark) {
-        Brush.linearGradient(listOf(Color(0xBF1C1A22), Color(0x990E0E12)))
-    } else {
-        Brush.linearGradient(listOf(Color(0xFFE2EDFE), Color(0xFFC9DDFB)))
-    }
-    val textColor = if (forceDark) Color.White else Color(0xFF1D1B20)
-    val descColor = if (forceDark) Color.White.copy(alpha = 0.75f) else Color(0xFF49454F)
-    val borderCol = if (forceDark) Color(0x4DFFFFFF) else Color(0x33000000)
-
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(148.dp)
-            .clip(RoundedCornerShape(28.dp))
-            .background(bgGradient)
-            .border(1.2.dp, borderCol, RoundedCornerShape(28.dp))
-            .clickable {
-                try {
-                    context.startActivity(WidgetUtils.getClockIntent(context))
-                } catch (e: Exception) {
-                    Toast.makeText(context, "Opening clock app...", Toast.LENGTH_SHORT).show()
-                }
-            }
-    ) {
-        // Left Column representing time, date, and alarm, padded perfectly
-        Column(
-            modifier = Modifier
-                .fillMaxHeight()
-                .fillMaxWidth(0.55f)
-                .padding(start = 20.dp, top = 16.dp, bottom = 16.dp),
-            verticalArrangement = Arrangement.Center
-        ) {
-            Text(
-                text = timeText,
-                style = MaterialTheme.typography.displayMedium.copy(
-                    fontFamily = FontFamily.SansSerif,
-                    fontWeight = FontWeight.W500,
-                    color = textColor,
-                    fontSize = 68.sp,
-                    letterSpacing = (-2).sp
-                ),
-                modifier = Modifier.offset(y = (-8).dp)
-            )
-            Text(
-                text = dateText,
-                style = MaterialTheme.typography.bodySmall.copy(
-                    color = descColor,
-                    lineHeight = 18.sp,
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.SemiBold
-                )
-            )
-            if (alarmTime.isNotEmpty()) {
-                Spacer(modifier = Modifier.height(8.dp))
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier
-                        .background(
-                            color = if (forceDark) Color.White.copy(alpha = 0.12f) else Color.Black.copy(alpha = 0.06f),
-                            shape = RoundedCornerShape(12.dp)
-                        )
-                        .padding(horizontal = 8.dp, vertical = 4.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Notifications,
-                        contentDescription = "Alarm",
-                        tint = if (forceDark) Color(0xFFFFF9C4) else Color(0xFFFFA000),
-                        modifier = Modifier.size(12.dp)
-                    )
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text(
-                        text = alarmTime,
-                        color = if (forceDark) Color(0xFFFFF9C4) else Color(0xFFFFA000),
-                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold)
-                    )
-                }
-            }
-        }
-
-        Image(
-            painter = painterResource(id = R.drawable.ic_doodle_face_cozy),
-            contentDescription = "Doodle Face Cozy",
-            modifier = Modifier
-                .size(138.dp)
-                .offset(y = floatAnim.dp)
-                .align(Alignment.BottomEnd)
-        )
-    }
-}
-
-@Composable
-fun BlobMonsterPreview(alarmTime: String, forceDark: Boolean) {
-    val context = LocalContext.current
-    val infiniteTransition = rememberInfiniteTransition(label = "ScaleMonster")
-    val wiggleAnim by infiniteTransition.animateFloat(
-        initialValue = 0.96f,
-        targetValue = 1.04f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(1400, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "WiggleAnim"
-    )
-
-    val timeText = rememberTimeFormatted("h:mm")
-    val dayText = rememberTimeFormatted("EEEE").uppercase()
-    val dateText = rememberTimeFormatted("d MMM")
-
-    val bgGradient = if (forceDark) {
-        Brush.linearGradient(listOf(Color(0xBF1C1A22), Color(0x990E0E12)))
-    } else {
-        Brush.linearGradient(listOf(Color(0xFFFDE8E6), Color(0xFFFCD0CD)))
-    }
-    val textColor = if (forceDark) Color.White else Color(0xFF202124)
-    val borderCol = if (forceDark) Color(0x4DFFFFFF) else Color(0x33000000)
-
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(148.dp)
-            .clip(RoundedCornerShape(28.dp))
-            .background(bgGradient)
-            .border(1.2.dp, borderCol, RoundedCornerShape(28.dp))
-            .clickable {
-                try {
-                    context.startActivity(WidgetUtils.getClockIntent(context))
-                } catch (e: Exception) {
-                    Toast.makeText(context, "Opening clock app...", Toast.LENGTH_SHORT).show()
-                }
-            }
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxHeight()
-                .fillMaxWidth(0.55f)
-                .padding(start = 20.dp, top = 16.dp, bottom = 16.dp),
-            verticalArrangement = Arrangement.Center
-        ) {
-            Text(
-                text = timeText,
-                style = MaterialTheme.typography.displayMedium.copy(
-                    fontFamily = FontFamily.SansSerif,
-                    fontWeight = FontWeight.W500,
-                    color = textColor,
-                    fontSize = 68.sp,
-                    letterSpacing = (-2).sp
-                ),
-                modifier = Modifier.offset(y = (-8).dp)
-            )
-            Spacer(modifier = Modifier.height(4.dp))
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .background(
-                            color = if (forceDark) Color.White else Color(0xFFD93025),
-                            shape = RoundedCornerShape(12.dp)
-                        )
-                        .padding(horizontal = 8.dp, vertical = 4.dp)
-                ) {
-                    Text(
-                        text = dayText,
-                        color = if (forceDark) Color.Black else Color.White,
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 11.sp
-                        )
-                    )
-                }
-                Text(
-                    text = dateText,
-                    color = if (forceDark) Color.White.copy(alpha = 0.82f) else Color.DarkGray,
-                    style = MaterialTheme.typography.bodySmall.copy(
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 14.sp
-                    )
-                )
-            }
-            if (alarmTime.isNotEmpty()) {
-                Spacer(modifier = Modifier.height(8.dp))
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier
-                        .background(
-                            color = if (forceDark) Color.White.copy(alpha = 0.12f) else Color.Black.copy(alpha = 0.06f),
-                            shape = RoundedCornerShape(12.dp)
-                        )
-                        .padding(horizontal = 8.dp, vertical = 4.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Notifications,
-                        contentDescription = "Alarm",
-                        tint = Color(0xFFD93025),
-                        modifier = Modifier.size(12.dp)
-                    )
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text(
-                        text = alarmTime,
-                        color = Color(0xFFD93025),
-                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold)
-                    )
-                }
-            }
-        }
-
-        Image(
-            painter = painterResource(id = R.drawable.ic_doodle_monster),
-            contentDescription = "Doodle Blob Monster",
-            modifier = Modifier
-                .size(138.dp)
-                .scale(wiggleAnim)
-                .offset(x = (wiggleAnim * 2 - 2).dp)
-                .align(Alignment.BottomEnd)
-        )
-    }
-}
-
-@Composable
-fun DotMatrixTimeText(
-    timeText: String,
-    modifier: Modifier = Modifier,
-    color: Color = Color.White,
-    dotScale: Float = 1.0f
-) {
-    val density = LocalDensity.current
-    val dotSize = with(density) { 5.dp.toPx() } * dotScale
-    val dotSpacing = with(density) { 1.dp.toPx() } * dotScale * 1.5f
-    val charWidth = 5f * dotSize + 4f * dotSpacing
-    val charHeight = 7f * dotSize + 6f * dotSpacing
-    val charSpacing = with(density) { 5.dp.toPx() } * dotScale
-
-    Canvas(modifier = modifier) {
-        val dotMatrices = mapOf(
-            '0' to arrayOf(
-                booleanArrayOf(false, true,  true,  true,  false),
-                booleanArrayOf(true,  false, false, false, true),
-                booleanArrayOf(true,  false, false, false, true),
-                booleanArrayOf(true,  false, false, false, true),
-                booleanArrayOf(true,  false, false, false, true),
-                booleanArrayOf(true,  false, false, false, true),
-                booleanArrayOf(false, true,  true,  true,  false)
-            ),
-            '1' to arrayOf(
-                booleanArrayOf(false, false, true,  false, false),
-                booleanArrayOf(false, true,  true,  false, false),
-                booleanArrayOf(false, false, true,  false, false),
-                booleanArrayOf(false, false, true,  false, false),
-                booleanArrayOf(false, false, true,  false, false),
-                booleanArrayOf(false, false, true,  false, false),
-                booleanArrayOf(false, true,  true,  true,  false)
-            ),
-            '2' to arrayOf(
-                booleanArrayOf(false, true,  true,  true,  false),
-                booleanArrayOf(true,  false, false, false, true),
-                booleanArrayOf(false, false, false, false, true),
-                booleanArrayOf(false, true,  true,  true,  false),
-                booleanArrayOf(true,  false, false, false, false),
-                booleanArrayOf(true,  false, false, false, false),
-                booleanArrayOf(true,  true,  true,  true,  true)
-            ),
-            '3' to arrayOf(
-                booleanArrayOf(false, true,  true,  true,  false),
-                booleanArrayOf(true,  false, false, false, true),
-                booleanArrayOf(false, false, false, false, true),
-                booleanArrayOf(false, false, true,  true,  false),
-                booleanArrayOf(false, false, false, false, true),
-                booleanArrayOf(true,  false, false, false, true),
-                booleanArrayOf(false, true,  true,  true,  false)
-            ),
-            '4' to arrayOf(
-                booleanArrayOf(true,  false, false, false, true),
-                booleanArrayOf(true,  false, false, false, true),
-                booleanArrayOf(true,  false, false, false, true),
-                booleanArrayOf(true,  true,  true,  true,  true),
-                booleanArrayOf(false, false, false, false, true),
-                booleanArrayOf(false, false, false, false, true),
-                booleanArrayOf(false, false, false, false, true)
-            ),
-            '5' to arrayOf(
-                booleanArrayOf(true,  true,  true,  true,  true),
-                booleanArrayOf(true,  false, false, false, false),
-                booleanArrayOf(true,  true,  true,  true,  false),
-                booleanArrayOf(false, false, false, false, true),
-                booleanArrayOf(false, false, false, false, true),
-                booleanArrayOf(true,  false, false, false, true),
-                booleanArrayOf(false, true,  true,  true,  false)
-            ),
-            '6' to arrayOf(
-                booleanArrayOf(false, true,  true,  true,  false),
-                booleanArrayOf(true,  false, false, false, true),
-                booleanArrayOf(true,  false, false, false, false),
-                booleanArrayOf(true,  true,  true,  true,  false),
-                booleanArrayOf(true,  false, false, false, true),
-                booleanArrayOf(true,  false, false, false, true),
-                booleanArrayOf(false, true,  true,  true,  false)
-            ),
-            '7' to arrayOf(
-                booleanArrayOf(true,  true,  true,  true,  true),
-                booleanArrayOf(true,  false, false, false, true),
-                booleanArrayOf(false, false, false, false, true),
-                booleanArrayOf(false, false, false, true,  false),
-                booleanArrayOf(false, false, true,  false, false),
-                booleanArrayOf(false, false, true,  false, false),
-                booleanArrayOf(false, false, true,  false, false)
-            ),
-            '8' to arrayOf(
-                booleanArrayOf(false, true,  true,  true,  false),
-                booleanArrayOf(true,  false, false, false, true),
-                booleanArrayOf(true,  false, false, false, true),
-                booleanArrayOf(false, true,  true,  true,  false),
-                booleanArrayOf(true,  false, false, false, true),
-                booleanArrayOf(true,  false, false, false, true),
-                booleanArrayOf(false, true,  true,  true,  false)
-            ),
-            '9' to arrayOf(
-                booleanArrayOf(false, true,  true,  true,  false),
-                booleanArrayOf(true,  false, false, false, true),
-                booleanArrayOf(true,  false, false, false, true),
-                booleanArrayOf(false, true,  true,  true,  true),
-                booleanArrayOf(false, false, false, false, true),
-                booleanArrayOf(true,  false, false, false, true),
-                booleanArrayOf(false, true,  true,  true,  false)
-            ),
-            ':' to arrayOf(
-                booleanArrayOf(false, false, false, false, false),
-                booleanArrayOf(false, false, false, false, false),
-                booleanArrayOf(false, false, true,  false, false),
-                booleanArrayOf(false, false, false, false, false),
-                booleanArrayOf(false, false, true,  false, false),
-                booleanArrayOf(false, false, false, false, false),
-                booleanArrayOf(false, false, false, false, false)
-            ),
-            ' ' to arrayOf(
-                booleanArrayOf(false, false, false, false, false),
-                booleanArrayOf(false, false, false, false, false),
-                booleanArrayOf(false, false, false, false, false),
-                booleanArrayOf(false, false, false, false, false),
-                booleanArrayOf(false, false, false, false, false),
-                booleanArrayOf(false, false, false, false, false),
-                booleanArrayOf(false, false, false, false, false)
-            )
-        )
-
-        // Draw centered horizontally and vertically
-        val totalWidth = timeText.length * charWidth + (timeText.length - 1) * charSpacing
-        val startX = (size.width - totalWidth) / 2f
-        val startY = (size.height - charHeight) / 2f
-
-        timeText.forEachIndexed { charIndex, char ->
-            val grid = dotMatrices[char] ?: dotMatrices[' ']!!
-            val charX = startX + charIndex.toFloat() * (charWidth + charSpacing)
-            
-            for (r in 0 until 7) {
-                for (c in 0 until 5) {
-                    val dotX = charX + c.toFloat() * (dotSize + dotSpacing) + dotSize / 2f
-                    val dotY = startY + r.toFloat() * (dotSize + dotSpacing) + dotSize / 2f
-                    val isActive = grid[r][c]
-                    if (isActive) {
-                        drawCircle(
-                            color = color,
-                            radius = dotSize / 2f,
-                            center = Offset(dotX, dotY)
-                        )
-                    } else {
-                        drawCircle(
-                            color = color.copy(alpha = 0.08f),
-                            radius = dotSize / 2f,
-                            center = Offset(dotX, dotY)
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-fun NothingPixelPreview(alarmTime: String, forceDark: Boolean) {
-    val context = LocalContext.current
-    val timeText = rememberTimeFormatted("h:mm")
-    val dateText = rememberTimeFormatted("d MMM yyyy")
-
-    val bgGradient = if (forceDark) {
-        Brush.linearGradient(listOf(Color(0xFF0C0D0E), Color(0xFF15181B)))
-    } else {
-        Brush.linearGradient(listOf(Color(0xFFF2F4F7), Color(0xFFE4E7EC)))
-    }
-    
-    val textColor = if (forceDark) Color.White else Color(0xFF101828)
-    val descColor = if (forceDark) Color(0xFF888888) else Color(0xFF667085)
-    val borderCol = if (forceDark) Color(0x4DFFFFFF) else Color(0x33000000)
-
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(148.dp)
-            .clip(RoundedCornerShape(28.dp))
-            .background(bgGradient)
-            .border(1.2.dp, borderCol, RoundedCornerShape(28.dp))
-            .clickable {
-                try {
-                    context.startActivity(WidgetUtils.getClockIntent(context))
-                } catch (e: Exception) {
-                    Toast.makeText(context, "Opening clock app...", Toast.LENGTH_SHORT).show()
-                }
-            }
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(vertical = 12.dp, horizontal = 16.dp),
-            verticalArrangement = Arrangement.Center,
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            // Expanded high-fidelity Dot Matrix Clock displaying centered in full width
-            DotMatrixTimeText(
-                timeText = timeText,
-                color = textColor,
-                dotScale = 1.9f,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(64.dp)
-            )
-            
-            Spacer(modifier = Modifier.height(6.dp))
-            
-            Text(
-                text = dateText,
-                fontFamily = FontFamily.Monospace,
-                style = MaterialTheme.typography.bodySmall.copy(
-                    color = descColor,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 1.5.sp,
-                    fontSize = 12.sp
-                ),
-                modifier = Modifier.align(Alignment.CenterHorizontally)
-            )
-            
-            if (alarmTime.isNotEmpty()) {
-                Spacer(modifier = Modifier.height(8.dp))
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier
-                        .background(
-                            color = Color(0x19FF2D55),
-                            shape = RoundedCornerShape(12.dp)
-                        )
-                        .border(
-                            width = 1.dp,
-                            color = Color(0x33FF2D55),
-                            shape = RoundedCornerShape(12.dp)
-                        )
-                        .padding(horizontal = 12.dp, vertical = 5.dp)
-                        .align(Alignment.CenterHorizontally)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(6.dp)
-                            .clip(RoundedCornerShape(3.dp))
-                            .background(Color(0xFFFF2D55))
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = alarmTime,
-                        color = Color(0xFFFF2D55),
-                        fontFamily = FontFamily.Monospace,
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 13.sp
-                        )
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-fun LiquidGlassPreview(alarmTime: String, forceDark: Boolean) {
-    val context = LocalContext.current
-    val timeText = rememberTimeFormatted("h:mm").replace(":", " : ")
-    val dateText = rememberTimeFormatted("EEEE, MMMM d")
-
-    val dateColor = Color(0xCCFFFFFF) // Refined premium solid translucent white for authentic iOS look
-    val alarmColor = Color(0xFFFFFFFF) // Crisp solid white for readability
-
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(180.dp)
-            .clip(RoundedCornerShape(32.dp))
-            .drawBehind {
-                val w = this.size.width
-                val h = this.size.height
-
-                // 1. Sleek midnight space navy/indigo background
-                drawRect(
-                    brush = Brush.verticalGradient(
-                        colors = listOf(
-                            Color(0xFF030114), // Infinite depth violet black
-                            Color(0xFF060D4D)  // Deep midnight indigo
-                        )
-                    )
-                )
-
-                // 2. High-fidelity fluid satin diagonal wave (recreating the iOS 26 reference exactly)
-                val wavePath = Path().apply {
-                    moveTo(0f, h * 0.95f)
-                    cubicTo(
-                        w * 0.35f, h * 0.65f,
-                        w * 0.65f, h * 0.15f,
-                        w, h * 0.22f
-                    )
-                    lineTo(w, 0f)
-                    lineTo(0f, 0f)
-                    close()
-                }
-
-                drawPath(
-                    path = wavePath,
-                    brush = Brush.linearGradient(
-                        colors = listOf(
-                            Color(0xFF4C21CA), // Rich luminous dark purple
-                            Color(0xFF1637C4), // Smooth vibrant cobalt blue
-                            Color(0xFF0B91EA)  // Bright electric glass blue
-                        ),
-                        start = Offset(0f, h),
-                        end = Offset(w, 0f)
-                    ),
-                    alpha = 0.9f
-                )
-
-                // 3. Secondary deep folding wave accent providing layered depth and refraction contrast
-                val shadowWave = Path().apply {
-                    moveTo(0f, h * 0.52f)
-                    cubicTo(
-                        w * 0.4f, h * 0.52f,
-                        w * 0.62f, h * 0.88f,
-                        w * 0.95f, h * 0.72f
-                    )
-                    lineTo(w, h)
-                    lineTo(0f, h)
-                    close()
-                }
-
-                drawPath(
-                    path = shadowWave,
-                    brush = Brush.verticalGradient(
-                        colors = listOf(
-                            Color(0x000F2188), // Ambient clear blue transition
-                            Color(0xCC0F2188), // Dense indigo highlight
-                            Color(0xFA040621)  // Bottom-most velvet black
-                        )
-                    )
-                )
-
-                // 4. Fine diagonal light ray streak matching the silky gloss in the reference image
-                drawLine(
-                    brush = Brush.linearGradient(
-                        colors = listOf(
-                            Color(0x00FFFFFF),
-                            Color(0xB3FFFFFF), // Highly reflective sheen streak
-                            Color(0x00FFFFFF)
-                        )
-                    ),
-                    start = Offset(0f, h * 0.95f),
-                    end = Offset(w, h * 0.22f),
-                    strokeWidth = 3f
-                )
-            }
-            .clickable {
-                try {
-                    context.startActivity(WidgetUtils.getClockIntent(context))
-                } catch (e: Exception) {
-                    Toast.makeText(context, "Opening clock app...", Toast.LENGTH_SHORT).show()
-                }
-            },
-        contentAlignment = Alignment.Center
-    ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(vertical = 12.dp, horizontal = 16.dp)
-        ) {
-            // 1. Current Time (Centered Prominently on Top) using premium Liquid Glass 3D Extrusion
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier.wrapContentSize()
-            ) {
-                // Layer A: Soft, realistic ambient drop shadow with a lens refraction glow
-                Text(
-                    text = timeText,
-                    style = androidx.compose.ui.text.TextStyle(
-                        fontFamily = FontFamily.SansSerif,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 82.sp,
-                        letterSpacing = (-4).sp,
-                        color = Color.Black.copy(alpha = 0.4f),
-                        shadow = Shadow(
-                            color = Color(0x7F0091FF), // Soft cobalt refraction lens glow
-                            offset = Offset(0f, 8f),
-                            blurRadius = 18f
-                        )
-                    ),
-                    modifier = Modifier.offset(y = 2.dp)
-                )
-
-                // Layer B: Subtle light-scattering background refraction (inherited backdrop colors)
-                Text(
-                    text = timeText,
-                    style = androidx.compose.ui.text.TextStyle(
-                        fontFamily = FontFamily.SansSerif,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 82.sp,
-                        letterSpacing = (-4).sp,
-                        color = Color(0x3B4682FF) // Refracted wave blue light bleed
-                    )
-                )
-
-                // Layer C: Core Frosted Liquid Glass face with high-precision, 6-stop realistic vertical light reflections
-                Text(
-                    text = timeText,
-                    style = androidx.compose.ui.text.TextStyle(
-                        fontFamily = FontFamily.SansSerif,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 82.sp,
-                        letterSpacing = (-4).sp,
-                        brush = Brush.verticalGradient(
-                            colors = listOf(
-                                Color(0xF2FFFFFF), // Top specular reflection rim
-                                Color(0x36FFFFFF), // High-transparency clear cavity (21% white)
-                                Color(0x1AFFFFFF), // Mid inner cavity transparency
-                                Color(0x52FFFFFF), // Sub-surface horizontal light scatter highlight
-                                Color(0x36FFFFFF), // Frosted refraction body
-                                Color(0xA9FFFFFF)  // Intense frosted bottom reflection extrusion base
-                            )
-                        )
-                    )
-                )
-
-                // Layer D: Sharp edge outline highlight representing the crisp outer curved bevel reflection
-                Text(
-                    text = timeText,
-                    style = androidx.compose.ui.text.TextStyle(
-                        fontFamily = FontFamily.SansSerif,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 82.sp,
-                        letterSpacing = (-4).sp,
-                        color = Color(0x40FFFFFF), // Fine bezel edge
-                        drawStyle = androidx.compose.ui.graphics.drawscope.Stroke(
-                            width = 1f
-                        )
-                    ),
-                    modifier = Modifier.offset(x = (-0.5).dp, y = (-0.5).dp)
-                )
-            }
-
-            Spacer(modifier = Modifier.height(2.dp))
-
-            // 2. Date displayed BENEATH the time matching native iOS lock screen typography
-            Text(
-                text = dateText,
-                fontFamily = FontFamily.SansSerif,
-                style = MaterialTheme.typography.bodyMedium.copy(
-                    fontWeight = FontWeight.Medium,
-                    color = dateColor,
-                    fontSize = 15.sp,
-                    letterSpacing = 0.5.sp,
-                    shadow = Shadow(
-                        color = Color.Black.copy(alpha = 0.35f),
-                        offset = Offset(0f, 1.5f),
-                        blurRadius = 4f
-                    )
-                )
-            )
-
-            // 3. Alarm Information displayed BENEATH the date inside an exquisite glass capsule
-            if (alarmTime.isNotEmpty()) {
-                Spacer(modifier = Modifier.height(8.dp))
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier
-                        .background(
-                            color = Color(0x24FFFFFF), // Frosted light glass body
-                            shape = RoundedCornerShape(16.dp)
-                        )
-                        .border(
-                            width = 0.8.dp,
-                            color = Color(0x3DFFFFFF), // Exquisite edge highlights
-                            shape = RoundedCornerShape(16.dp)
-                        )
-                        .padding(horizontal = 14.dp, vertical = 5.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Notifications,
-                        contentDescription = "Alarm",
-                        tint = alarmColor,
-                        modifier = Modifier.size(13.dp)
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = alarmTime,
-                        fontFamily = FontFamily.SansSerif,
-                        color = alarmColor,
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 12.sp,
-                            letterSpacing = 0.1.sp
-                        )
-                    )
-                }
-            }
-        }
-    }
-}
-
-
-

@@ -1,6 +1,6 @@
 {
   "name": "VV Pixel",
-  "description": "Adaptive Pixel 10 companion utility optimizing system features, volume slider overlays, shake-to-torch, active lock widgets, and a persistent calculator widget.",
+  "description": "Pixel companion utility with assistive lock & 5G/LTE switching, shake-to-torch, hotspot client monitor, Material You widgets, and Quick Settings tiles.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

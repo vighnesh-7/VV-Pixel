@@ -382,78 +382,135 @@ object DotMatrixDrawer {
 }
 
 /**
- * Shared central animation ticker thread to synchronize animations and conserve battery life.
+ * Battery-optimized minute-boundary updater for NothingPixelClockWidget.
+ * Uses Android's existing ACTION_TIME_TICK broadcast (once per minute, ONLY while screen is on)
+ * and skips redraws completely when neither the displayed minute nor next alarm changed.
  */
 object WidgetAnimator {
-    private var handler: android.os.Handler? = null
-    private var runnable: Runnable? = null
-    
-    var nothingLedProgress = 0f
-    
-    fun start(context: Context) {
-        if (handler != null) return
-        val appContext = context.applicationContext
-        handler = android.os.Handler(android.os.Looper.getMainLooper())
-        runnable = object : Runnable {
-            override fun run() {
-                val appWidgetManager = AppWidgetManager.getInstance(appContext)
-                val nothingIds = appWidgetManager.getAppWidgetIds(ComponentName(appContext, NothingPixelClockWidget::class.java))
-                
-                // If no widgets are placed on the homescreen, kill the background run loop immediately!
-                if (nothingIds.isEmpty()) {
-                    stop()
-                    return
+    private var appContext: Context? = null
+    private var receiverRegistered = false
+    private var lastRenderedKey: String? = null
+
+    private val tickReceiver = object : android.content.BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            val ctx = context?.applicationContext ?: return
+            when (intent?.action) {
+                Intent.ACTION_TIME_TICK,
+                Intent.ACTION_SCREEN_ON,
+                Intent.ACTION_TIME_CHANGED,
+                Intent.ACTION_TIMEZONE_CHANGED,
+                AlarmManager.ACTION_NEXT_ALARM_CLOCK_CHANGED -> {
+                    updateNow(ctx, force = false)
                 }
-                
-                // Advance animations
-                nothingLedProgress = (nothingLedProgress + 0.04f) % 1.0f
-                
-                if (nothingIds.isNotEmpty()) {
-                    updateNothingPixel(appContext, appWidgetManager, nothingIds)
-                }
-                
-                handler?.postDelayed(this, 150) // Smooth, battery-optimized 150ms updates
             }
         }
-        handler?.post(runnable!!)
     }
-    
-    fun stop() {
-        handler?.removeCallbacks(runnable ?: return)
-        handler = null
-        runnable = null
-    }
-    
-    private fun updateNothingPixel(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
-        val alarmString = AlarmFetcher.getEarliestAlarm(context, "")
-        val density = context.resources.displayMetrics.density
-        
-        // Large and exceptionally crisp centered time text dot matrix bitmap (fontScaleFactor set to 2.0f)
-        val timeStr = SimpleDateFormat("h:mm", Locale.getDefault()).format(Date())
-        val timeBmp = DotMatrixDrawer.createDotMatrixBitmap(timeStr, density, 2.0f)
-        
-        for (appWidgetId in appWidgetIds) {
-            val views = RemoteViews(context.packageName, R.layout.nothing_pixel_widget_layout)
-            
-            if (alarmString.isEmpty()) {
-                views.setViewVisibility(R.id.alarm_box, View.GONE)
-            } else {
-                views.setViewVisibility(R.id.alarm_box, View.VISIBLE)
-                views.setTextViewText(R.id.alarm_text, alarmString)
+
+    fun start(context: Context) {
+        val ctx = context.applicationContext
+        appContext = ctx
+        val appWidgetManager = AppWidgetManager.getInstance(ctx)
+        val nothingIds = appWidgetManager.getAppWidgetIds(ComponentName(ctx, NothingPixelClockWidget::class.java))
+        if (nothingIds.isEmpty()) {
+            stop()
+            return
+        }
+
+        if (!receiverRegistered) {
+            val filter = android.content.IntentFilter().apply {
+                addAction(Intent.ACTION_TIME_TICK)
+                addAction(Intent.ACTION_SCREEN_ON)
+                addAction(Intent.ACTION_TIME_CHANGED)
+                addAction(Intent.ACTION_TIMEZONE_CHANGED)
+                addAction(AlarmManager.ACTION_NEXT_ALARM_CLOCK_CHANGED)
             }
-            
-            views.setImageViewBitmap(R.id.widget_time_img, timeBmp)
-            
-            val clockIntent = WidgetUtils.getClockIntent(context)
-            val pendingIntent = PendingIntent.getActivity(
-                context,
-                appWidgetId + 3000,
-                clockIntent,
-                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
-            )
-            views.setOnClickPendingIntent(R.id.widget_root, pendingIntent)
-            
-            appWidgetManager.updateAppWidget(appWidgetId, views)
+            try {
+                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+                    ctx.registerReceiver(tickReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
+                } else {
+                    ctx.registerReceiver(tickReceiver, filter)
+                }
+                receiverRegistered = true
+            } catch (e: Exception) {
+                Log.w("WidgetAnimator", "Unable to register minute tick receiver", e)
+            }
+        }
+
+        updateNow(ctx, force = true)
+    }
+
+    fun stop() {
+        if (receiverRegistered) {
+            try {
+                appContext?.unregisterReceiver(tickReceiver)
+            } catch (_: Exception) {
+            }
+            receiverRegistered = false
+        }
+        lastRenderedKey = null
+    }
+
+    fun updateNow(context: Context, force: Boolean = false) {
+        val ctx = context.applicationContext
+        val appWidgetManager = AppWidgetManager.getInstance(ctx)
+        val nothingIds = appWidgetManager.getAppWidgetIds(ComponentName(ctx, NothingPixelClockWidget::class.java))
+        if (nothingIds.isEmpty()) {
+            stop()
+            return
+        }
+
+        val powerManager = ctx.getSystemService(Context.POWER_SERVICE) as? android.os.PowerManager
+        if (!force && powerManager != null && !powerManager.isInteractive) {
+            return
+        }
+
+        val alarmString = AlarmFetcher.getEarliestAlarm(ctx, "")
+        val timeStr = SimpleDateFormat("h:mm", Locale.getDefault()).format(Date())
+        val renderKey = "$timeStr|$alarmString|${nothingIds.joinToString(",")}"
+        if (!force && renderKey == lastRenderedKey) {
+            return
+        }
+        lastRenderedKey = renderKey
+
+        updateNothingPixel(ctx, appWidgetManager, nothingIds, timeStr, alarmString)
+    }
+
+    private fun updateNothingPixel(
+        context: Context,
+        appWidgetManager: AppWidgetManager,
+        appWidgetIds: IntArray,
+        timeStr: String,
+        alarmString: String
+    ) {
+        val density = context.resources.displayMetrics.density
+        val timeBmp = DotMatrixDrawer.createDotMatrixBitmap(timeStr, density, 2.0f)
+
+        try {
+            for (appWidgetId in appWidgetIds) {
+                val views = RemoteViews(context.packageName, R.layout.nothing_pixel_widget_layout)
+
+                if (alarmString.isEmpty()) {
+                    views.setViewVisibility(R.id.alarm_box, View.GONE)
+                } else {
+                    views.setViewVisibility(R.id.alarm_box, View.VISIBLE)
+                    views.setTextViewText(R.id.alarm_text, alarmString)
+                }
+
+                views.setImageViewBitmap(R.id.widget_time_img, timeBmp)
+
+                val clockIntent = WidgetUtils.getClockIntent(context)
+                val pendingIntent = PendingIntent.getActivity(
+                    context,
+                    appWidgetId + 3000,
+                    clockIntent,
+                    PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+                )
+                views.setOnClickPendingIntent(R.id.widget_root, pendingIntent)
+
+                appWidgetManager.updateAppWidget(appWidgetId, views)
+            }
+        } finally {
+            timeBmp.recycle()
         }
     }
 }
@@ -465,6 +522,11 @@ class NothingPixelClockWidget : AppWidgetProvider() {
 
     override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
         WidgetAnimator.start(context)
+    }
+
+    override fun onDisabled(context: Context) {
+        super.onDisabled(context)
+        WidgetAnimator.stop()
     }
 
     override fun onReceive(context: Context, intent: Intent) {

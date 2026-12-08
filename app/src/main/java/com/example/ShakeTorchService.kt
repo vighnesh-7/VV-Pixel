@@ -5,19 +5,24 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.SharedPreferences
 import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
+import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
 import android.os.Build
+import android.os.Handler
+import android.os.HandlerThread
 import android.os.IBinder
+import android.os.PowerManager
+import android.os.Process
+import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
-import android.os.VibrationEffect
 import android.util.Log
 import androidx.core.app.NotificationCompat
-import java.util.concurrent.atomic.AtomicBoolean
 
 class ShakeTorchService : Service(), SensorEventListener {
 
@@ -25,16 +30,41 @@ class ShakeTorchService : Service(), SensorEventListener {
     private var accelerometer: Sensor? = null
     private lateinit var cameraManager: CameraManager
     private var cameraId: String? = null
+    private lateinit var prefs: SharedPreferences
+
+    // Dedicated low-priority background thread for sensor callbacks (keeps Main thread idle)
+    private var sensorThread: HandlerThread? = null
+    private var sensorHandler: Handler? = null
+
+    // Cached preferences to avoid SharedPreferences lookups on every accelerometer sample
+    @Volatile
+    private var cachedShakeThreshold = 12.0f
+
+    @Volatile
+    private var cachedShakeEnabled = true
 
     // Torch State
+    @Volatile
     private var isTorchOn = false
 
-    // Registration flag to prevent multiple listener cycles
+    // Registration flag to prevent duplicate sensor registrations
+    @Volatile
     private var isSensorRegistered = false
+
+    private val prefListener = SharedPreferences.OnSharedPreferenceChangeListener { sp, key ->
+        when (key) {
+            "shake_torch_threshold" -> cachedShakeThreshold = sp.getFloat("shake_torch_threshold", 12.0f)
+            "shake_torch_enabled" -> {
+                cachedShakeEnabled = sp.getBoolean("shake_torch_enabled", false)
+                if (!cachedShakeEnabled) {
+                    stopSelf()
+                }
+            }
+        }
+    }
 
     private val screenStateReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
-            Log.d(TAG, "Screen State Broadcast: ${intent?.action}")
             when (intent?.action) {
                 Intent.ACTION_SCREEN_ON -> registerSensor()
                 Intent.ACTION_SCREEN_OFF -> unregisterSensor()
@@ -44,7 +74,6 @@ class ShakeTorchService : Service(), SensorEventListener {
 
     private val ringerReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
-            Log.d(TAG, "Ringer mode changed broadcast received dynamically in ShakeTorchService.")
             context?.let {
                 RingerToggleWidget.updateAllWidgetsAndTile(it)
             }
@@ -52,13 +81,17 @@ class ShakeTorchService : Service(), SensorEventListener {
     }
 
     private fun registerSensor() {
-        if (!isSensorRegistered) {
-            accelerometer?.let {
-                sensorManager.registerListener(this, it, SensorManager.SENSOR_DELAY_NORMAL)
-            }
-            isSensorRegistered = true
-            Log.d(TAG, "Battery-optimized listener REGISTERED (Screen ON)")
+        if (isSensorRegistered) return
+        val sensor = accelerometer ?: return
+        val handler = sensorHandler
+        // Hardware FIFO batching: 20Hz sampling with 100ms batch latency reduces AP wakeups significantly
+        val registered = if (handler != null) {
+            sensorManager.registerListener(this, sensor, SENSOR_SAMPLING_PERIOD_US, SENSOR_MAX_LATENCY_US, handler)
+        } else {
+            sensorManager.registerListener(this, sensor, SENSOR_SAMPLING_PERIOD_US, SENSOR_MAX_LATENCY_US)
         }
+        isSensorRegistered = registered
+        Log.d(TAG, "Batched background shake listener registered=$registered")
     }
 
     private fun unregisterSensor() {
@@ -66,29 +99,23 @@ class ShakeTorchService : Service(), SensorEventListener {
             sensorManager.unregisterListener(this)
             isSensorRegistered = false
             shakeState = 0
-            Log.d(TAG, "Battery-optimized listener UNREGISTERED (Screen OFF)")
+            Log.d(TAG, "Shake listener unregistered (Screen OFF)")
         }
     }
 
     // Shake State Machine for Lateral Oscillation (sidewise Right -> Left -> Right)
-    // Thresholds
-    private fun getShakeThreshold(): Float {
-        val prefs = getSharedPreferences("com.example.vvpixel.SETTINGS", Context.MODE_PRIVATE)
-        return prefs.getFloat("shake_torch_threshold", 12.0f)
-    }
-    private val WINDOW_SIZE = 450L        // Match window between stages in ms
-    private val COOLDOWN_TIME = 1000L      // Cooldown after trigger in ms
+    private val WINDOW_SIZE = 450L
+    private val COOLDOWN_TIME = 1000L
 
     private var shakeState = 0
     private var lastStateTime = 0L
     private var lastTriggerTime = 0L
 
-    private var torchCallback = object : CameraManager.TorchCallback() {
+    private val torchCallback = object : CameraManager.TorchCallback() {
         override fun onTorchModeChanged(id: String, enabled: Boolean) {
             super.onTorchModeChanged(id, enabled)
             if (id == cameraId) {
                 isTorchOn = enabled
-                Log.d(TAG, "System Torch State Updated: $isTorchOn")
             }
         }
     }
@@ -96,6 +123,17 @@ class ShakeTorchService : Service(), SensorEventListener {
     override fun onCreate() {
         super.onCreate()
         Log.d(TAG, "ShakeTorchService Created")
+
+        prefs = getSharedPreferences("com.example.vvpixel.SETTINGS", Context.MODE_PRIVATE)
+        cachedShakeThreshold = prefs.getFloat("shake_torch_threshold", 12.0f)
+        cachedShakeEnabled = prefs.getBoolean("shake_torch_enabled", false)
+        prefs.registerOnSharedPreferenceChangeListener(prefListener)
+
+        sensorThread = HandlerThread("VVShakeSensorThread", Process.THREAD_PRIORITY_BACKGROUND).apply {
+            start()
+        }
+        sensorHandler = Handler(sensorThread!!.looper)
+
         sensorManager = getSystemService(Context.SENSOR_SERVICE) as SensorManager
         accelerometer = sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
         cameraManager = getSystemService(Context.CAMERA_SERVICE) as CameraManager
@@ -103,21 +141,20 @@ class ShakeTorchService : Service(), SensorEventListener {
         try {
             cameraId = cameraManager.cameraIdList.firstOrNull { id ->
                 val chars = cameraManager.getCameraCharacteristics(id)
-                chars.get(android.hardware.camera2.CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
+                chars.get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
             } ?: cameraManager.cameraIdList.getOrNull(0)
 
             cameraId?.let {
-                cameraManager.registerTorchCallback(torchCallback, null)
+                cameraManager.registerTorchCallback(torchCallback, sensorHandler)
             }
         } catch (e: Exception) {
             Log.e(TAG, "Failed to initialize CameraManager flashlight", e)
         }
 
         createNotificationChannel()
-        startForeground(NOTIFICATION_ID, createNotification("Torch shake gesture listener running"))
+        startForeground(NOTIFICATION_ID, createNotification("Listening while screen is on"))
         isServiceRunning = true
 
-        // Register screen state receiver for dynamic sensor management
         val filter = IntentFilter().apply {
             addAction(Intent.ACTION_SCREEN_ON)
             addAction(Intent.ACTION_SCREEN_OFF)
@@ -128,7 +165,6 @@ class ShakeTorchService : Service(), SensorEventListener {
             registerReceiver(screenStateReceiver, filter)
         }
 
-        // Register dynamic ringer mode changed receiver
         val ringerFilter = IntentFilter(android.media.AudioManager.RINGER_MODE_CHANGED_ACTION)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             registerReceiver(ringerReceiver, ringerFilter, RECEIVER_EXPORTED)
@@ -136,14 +172,20 @@ class ShakeTorchService : Service(), SensorEventListener {
             registerReceiver(ringerReceiver, ringerFilter)
         }
 
-        registerSensor()
+        // Only register accelerometer immediately if the screen is currently awake
+        val powerManager = getSystemService(Context.POWER_SERVICE) as? PowerManager
+        if (powerManager == null || powerManager.isInteractive) {
+            registerSensor()
+        }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        Log.d(TAG, "ShakeTorchService Started running")
         if (intent?.action == ACTION_STOP) {
-            val prefs = getSharedPreferences("com.example.vvpixel.SETTINGS", Context.MODE_PRIVATE)
             prefs.edit().putBoolean("shake_torch_enabled", false).apply()
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        if (!prefs.getBoolean("shake_torch_enabled", false)) {
             stopSelf()
             return START_NOT_STICKY
         }
@@ -154,134 +196,108 @@ class ShakeTorchService : Service(), SensorEventListener {
         super.onDestroy()
         Log.d(TAG, "ShakeTorchService Destroyed")
         try {
+            prefs.unregisterOnSharedPreferenceChangeListener(prefListener)
+        } catch (_: Exception) {
+        }
+        try {
             unregisterReceiver(screenStateReceiver)
-        } catch (e: Exception) {
-            Log.e(TAG, "Error unregistering screen receiver", e)
+        } catch (_: Exception) {
         }
         try {
             unregisterReceiver(ringerReceiver)
-        } catch (e: Exception) {
-            Log.e(TAG, "Error unregistering ringer receiver", e)
+        } catch (_: Exception) {
         }
         unregisterSensor()
         try {
             cameraId?.let {
                 cameraManager.unregisterTorchCallback(torchCallback)
             }
-        } catch (e: Exception) {
-            Log.e(TAG, "Error cleaning up torch callback", e)
+        } catch (_: Exception) {
         }
+        sensorHandler?.removeCallbacksAndMessages(null)
+        sensorThread?.quitSafely()
+        sensorThread = null
+        sensorHandler = null
         isServiceRunning = false
     }
 
-    override fun onBind(intent: Intent?): IBinder? {
-        return null
-    }
+    override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onSensorChanged(event: SensorEvent?) {
-        if (event == null) return
+        if (event == null || event.sensor.type != Sensor.TYPE_ACCELEROMETER) return
 
-        val currentTime = System.currentTimeMillis()
-
-        // Ignore sensor events within the cooldown period
+        val currentTime = android.os.SystemClock.elapsedRealtime()
         if (currentTime - lastTriggerTime < COOLDOWN_TIME) {
             return
         }
 
-        // Accelerometer Lateral Shake Detection (unchanged & highly optimized)
-        if (event.sensor.type == Sensor.TYPE_ACCELEROMETER) {
-            val x = event.values[0] // Lateral acceleration (Left-Right)
-            val absX = kotlin.math.abs(x)
-            val currentThreshold = getShakeThreshold()
+        val x = event.values[0]
+        val currentThreshold = cachedShakeThreshold
 
-            // Safe battery optimization: if resting and force is below threshold, exit immediately
-            if (shakeState == 0 && absX < currentThreshold) {
-                return
+        // Fast-path exit when resting to minimize CPU cycles
+        if (shakeState == 0 && kotlin.math.abs(x) < currentThreshold) {
+            return
+        }
+
+        when (shakeState) {
+            0 -> {
+                if (x > currentThreshold) {
+                    shakeState = 1
+                    lastStateTime = currentTime
+                } else if (x < -currentThreshold) {
+                    shakeState = 10
+                    lastStateTime = currentTime
+                }
             }
-
-            // State Machine to find 3-step sidewise oscillation: Right -> Left -> Right
-            // Phase 1: High acceleration to the Side (+X or -X)
-            // Let's analyze X axis.
-            when (shakeState) {
-                0 -> {
-                    // Look for positive rightward swing
-                    if (x > currentThreshold) {
-                        shakeState = 1
-                        lastStateTime = currentTime
-                        Log.d(TAG, "Shake Phase 1: Swing Right detected (Accel: $x)")
-                    } else if (x < -currentThreshold) {
-                        // Also accept starting swing left
-                        shakeState = 10
-                        lastStateTime = currentTime
-                        Log.d(TAG, "Shake Phase 1: Swing Left detected (Accel: $x)")
-                    }
+            1 -> {
+                if (currentTime - lastStateTime > WINDOW_SIZE) {
+                    shakeState = 0
+                } else if (x < -currentThreshold) {
+                    shakeState = 2
+                    lastStateTime = currentTime
                 }
-                1 -> {
-                    // State 1 was Swing Right. Next step must be Swing Left within time.
-                    if (currentTime - lastStateTime > WINDOW_SIZE) {
-                        // Reset to idle on timeout
-                        shakeState = 0
-                    } else if (x < -currentThreshold) {
-                        shakeState = 2
-                        lastStateTime = currentTime
-                        Log.d(TAG, "Shake Phase 2: Swing Left detected (Accel: $x)")
-                    }
+            }
+            2 -> {
+                if (currentTime - lastStateTime > WINDOW_SIZE) {
+                    shakeState = 0
+                } else if (x > currentThreshold) {
+                    triggerTorchToggle()
+                    shakeState = 0
+                    lastTriggerTime = currentTime
                 }
-                2 -> {
-                    // State 2 was Swing Left. Final step must be Swing Right within time.
-                    if (currentTime - lastStateTime > WINDOW_SIZE) {
-                        shakeState = 0
-                    } else if (x > currentThreshold) {
-                        Log.d(TAG, "Shake Phase 3: Swing Right detected (Accel: $x) -> Triggering Torch!")
-                        triggerTorchToggle()
-                        shakeState = 0
-                        lastTriggerTime = currentTime
-                    }
+            }
+            10 -> {
+                if (currentTime - lastStateTime > WINDOW_SIZE) {
+                    shakeState = 0
+                } else if (x > currentThreshold) {
+                    shakeState = 11
+                    lastStateTime = currentTime
                 }
-                10 -> {
-                    // State 10 was Swing Left. Next step must be Swing Right within time.
-                    if (currentTime - lastStateTime > WINDOW_SIZE) {
-                        shakeState = 0
-                    } else if (x > currentThreshold) {
-                        shakeState = 11
-                        lastStateTime = currentTime
-                        Log.d(TAG, "Shake Phase 2: Swing Right detected (Accel: $x)")
-                    }
-                }
-                11 -> {
-                    // State 11 was Swing Right. Final step must be Swing Left within time.
-                    if (currentTime - lastStateTime > WINDOW_SIZE) {
-                        shakeState = 0
-                    } else if (x < -currentThreshold) {
-                        Log.d(TAG, "Shake Phase 3: Swing Left detected (Accel: $x) -> Triggering Torch!")
-                        triggerTorchToggle()
-                        shakeState = 0
-                        lastTriggerTime = currentTime
-                    }
+            }
+            11 -> {
+                if (currentTime - lastStateTime > WINDOW_SIZE) {
+                    shakeState = 0
+                } else if (x < -currentThreshold) {
+                    triggerTorchToggle()
+                    shakeState = 0
+                    lastTriggerTime = currentTime
                 }
             }
         }
     }
 
     private fun triggerTorchToggle() {
-        val id = cameraId
-        if (id != null) {
-            val prefs = getSharedPreferences("com.example.vvpixel.SETTINGS", Context.MODE_PRIVATE)
-            val isShakeTorchEnabled = prefs.getBoolean("shake_torch_enabled", true)
-            if (!isShakeTorchEnabled) {
-                Log.d(TAG, "Shake to Torch is disabled in settings. Skipping toggle.")
-                return
-            }
+        val id = cameraId ?: return
+        if (!cachedShakeEnabled) return
 
-            try {
-                val nextState = !isTorchOn
-                cameraManager.setTorchMode(id, nextState)
-                isTorchOn = nextState
-                vibrateFeedback()
-                Log.d(TAG, "Torch state successfully toggled to: $isTorchOn")
-            } catch (e: Exception) {
-                Log.e(TAG, "Failed to toggle torch mode", e)
-            }
+        try {
+            val nextState = !isTorchOn
+            cameraManager.setTorchMode(id, nextState)
+            isTorchOn = nextState
+            vibrateFeedback()
+            Log.d(TAG, "Torch toggled to: $isTorchOn")
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to toggle torch mode", e)
         }
     }
 
@@ -289,14 +305,15 @@ class ShakeTorchService : Service(), SensorEventListener {
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 val vibratorManager = getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as VibratorManager
-                vibratorManager.defaultVibrator.vibrate(VibrationEffect.createOneShot(80, VibrationEffect.DEFAULT_AMPLITUDE))
+                vibratorManager.defaultVibrator.vibrate(
+                    VibrationEffect.createOneShot(80, VibrationEffect.DEFAULT_AMPLITUDE)
+                )
             } else {
                 @Suppress("DEPRECATION")
                 val vibrator = getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
                 vibrator.vibrate(80)
             }
-        } catch (e: Exception) {
-            // Ignore if vibration fails
+        } catch (_: Exception) {
         }
     }
 
@@ -308,7 +325,7 @@ class ShakeTorchService : Service(), SensorEventListener {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val serviceChannel = NotificationChannel(
                 CHANNEL_ID,
-                "Shake Torch Service Channel",
+                "Shake to Torch Service",
                 NotificationManager.IMPORTANCE_MIN
             ).apply {
                 lockscreenVisibility = Notification.VISIBILITY_SECRET
@@ -333,7 +350,7 @@ class ShakeTorchService : Service(), SensorEventListener {
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setContentTitle("VV Pixel — Shake to Torch")
             .setContentText(content)
-            .setSmallIcon(android.R.drawable.ic_menu_compass) // use system compass icon as placeholder
+            .setSmallIcon(android.R.drawable.ic_menu_compass)
             .setPriority(NotificationCompat.PRIORITY_MIN)
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
@@ -345,7 +362,7 @@ class ShakeTorchService : Service(), SensorEventListener {
                     PendingIntent.FLAG_IMMUTABLE
                 )
             )
-            .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Disable Service", stopPendingIntent)
+            .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Disable", stopPendingIntent)
             .build()
     }
 
@@ -353,8 +370,12 @@ class ShakeTorchService : Service(), SensorEventListener {
         private const val TAG = "ShakeTorchService"
         private const val CHANNEL_ID = "ShakeTorchServiceChannel"
         private const val NOTIFICATION_ID = 1001
+        private const val SENSOR_SAMPLING_PERIOD_US = 50_000 // 20Hz
+        private const val SENSOR_MAX_LATENCY_US = 100_000    // 100ms hardware FIFO batching
 
         const val ACTION_STOP = "com.example.vvpixel.ACTION_STOP"
+
+        @Volatile
         var isServiceRunning = false
 
         fun isEnabledInPrefs(context: Context): Boolean {
